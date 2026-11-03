@@ -39,7 +39,9 @@ namespace VikingWards.Patches
             else
             {
                 string godColorHex = ColorUtility.ToHtmlStringRGB(ModConfig.GetDeityColor(god));
+                string baselineDesc = ModConfig.GetDeityBaselineDescription(god);
                 sb.AppendLine($"<color=#{godColorHex}>Patron Deity: {god} (Runes: {count}/5 | Radius: {radius:F0}m)</color>");
+                sb.AppendLine($"<color=#{godColorHex}>Baseline Blessing: {baselineDesc}</color>");
             }
             sb.Append(Localization.instance.Localize("[<color=yellow><b>Left Shift + $KEY_Use</b></color>] Commune with the Gods"));
             __result = sb.ToString();

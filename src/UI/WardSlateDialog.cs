@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using HarmonyLib;
 using Jotunn.Managers;
 using UnityEngine;
 using UnityEngine.UI;
@@ -8,6 +9,16 @@ using VikingWards.Conduits;
 
 namespace VikingWards.UI
 {
+    [HarmonyPatch(typeof(Menu), "Update")]
+    public static class MenuBlockPatch
+    {
+        [HarmonyPrefix]
+        private static bool Prefix()
+        {
+            return !WardSlateDialog.IsOpen();
+        }
+    }
+
     public sealed class WardSlateDialog : MonoBehaviour
     {
         private static WardSlateDialog? _instance;
@@ -155,11 +166,11 @@ namespace VikingWards.UI
             var statObj = new GameObject("Status", typeof(RectTransform), typeof(Text));
             statObj.transform.SetParent(_dialogPanel.transform, false);
             var sRect = statObj.GetComponent<RectTransform>();
-            sRect.anchoredPosition = new Vector2(0f, 212f);
-            sRect.sizeDelta = new Vector2(700f, 25f);
+            sRect.anchoredPosition = new Vector2(0f, 206f);
+            sRect.sizeDelta = new Vector2(700f, 38f);
             _statusText = statObj.GetComponent<Text>();
             _statusText.font = font;
-            _statusText.fontSize = 13;
+            _statusText.fontSize = 12;
             _statusText.alignment = TextAnchor.MiddleCenter;
             _statusText.color = GUIManager.Instance.ValheimBeige;
 
@@ -523,6 +534,10 @@ namespace VikingWards.UI
             {
                 GUIManager.BlockInput(false);
             }
+            if (_instance == this)
+            {
+                _instance = null;
+            }
         }
 
         private void RefreshUI()
@@ -536,7 +551,8 @@ namespace VikingWards.UI
             // Title and status
             _titleText!.text = $"Runic Ward of {_selectedDeity}";
             string activeTag = (activeGod == _selectedDeity) ? "<color=#55FF55>ACTIVE PATRON</color>" : "<color=#AAAAAA>INACTIVE</color>";
-            _statusText!.text = $"{activeTag}  |  Consecrated Runes: {runesCount}/5  |  Zone Radius: {radius:F0}m";
+            string baselineDesc = ModConfig.GetDeityBaselineDescription(_selectedDeity);
+            _statusText!.text = $"{activeTag}  |  Consecrated Runes: {runesCount}/5  |  Zone Radius: {radius:F0}m\n<color=#D4AF37>Level 0 Baseline: {baselineDesc}</color>";
 
             // Update Dedicate button
             if (activeGod == _selectedDeity)

@@ -2,12 +2,13 @@ using System;
 using System.Collections.Generic;
 using HarmonyLib;
 using UnityEngine;
+using VikingWards.Configuration;
 using VikingWards.Conduits;
 
 namespace VikingWards.Patches
 {
     // ==========================================
-    // 1. WearNTear (Thor T1 Armor & Storm Weather Decay)
+    // 1. WearNTear (Thor T1 Armor & Storm Weather Decay, Odin L0 PvP Sanctuary)
     // ==========================================
     [HarmonyPatch(typeof(WearNTear))]
     public static class WearNTearWardPatch
@@ -17,11 +18,40 @@ namespace VikingWards.Patches
         public static void Damage_Prefix(WearNTear __instance, ref HitData hit)
         {
             if (__instance == null || hit == null) return;
+            Vector3 pos = __instance.transform.position;
 
-            // Thor Tier 1: +35 Flat Piece Armor
-            if (WardConduitManager.IsPositionInsideActiveWard(__instance.transform.position, DeityType.Thor, 1))
+            // Odin Level 0: PvP sanctuary against unauthorized player base destruction
+            if (ModConfig.OdinLevel0PvPSanctuary?.Value ?? true)
             {
-                hit.ApplyArmor(35f);
+                if (hit.GetAttacker() is Player attackingPlayer)
+                {
+                    foreach (var area in WardConduitManager.GetAllAreas())
+                    {
+                        if (area == null || !WardConduitManager.IsAreaEnabled(area)) continue;
+                        if (WardConduitManager.GetActiveGod(area) != DeityType.Odin) continue;
+
+                        float r = WardConduitManager.CalculateRadius(area);
+                        if (Vector3.Distance(pos, area.transform.position) <= r)
+                        {
+                            if (!WardConduitManager.IsPlayerPermitted(area, attackingPlayer.GetPlayerID()))
+                            {
+                                // Deny piece damage from unauthorized player
+                                hit.m_damage = default;
+                                return;
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Thor Tier 1: Configurable Flat Piece Armor
+            if (WardConduitManager.IsPositionInsideActiveWard(pos, DeityType.Thor, 1))
+            {
+                float armor = ModConfig.ThorTier1PieceArmor?.Value ?? 35f;
+                if (armor > 0f)
+                {
+                    hit.ApplyArmor(armor);
+                }
             }
         }
 
@@ -30,7 +60,8 @@ namespace VikingWards.Patches
         public static void IsWet_Postfix(WearNTear __instance, ref bool __result)
         {
             // Thor Tier 3: Rain and weather cannot decay wood pieces
-            if (__result && WardConduitManager.IsPositionInsideActiveWard(__instance.transform.position, DeityType.Thor, 3))
+            if (__result && (ModConfig.ThorTier3WeatherImmunity?.Value ?? true) &&
+                WardConduitManager.IsPositionInsideActiveWard(__instance.transform.position, DeityType.Thor, 3))
             {
                 __result = false;
             }
@@ -48,7 +79,8 @@ namespace VikingWards.Patches
         public static bool CheckWet_Prefix(Fireplace __instance)
         {
             if (__instance == null) return true;
-            if (WardConduitManager.IsPositionInsideActiveWard(__instance.transform.position, DeityType.Thor, 3))
+            if ((ModConfig.ThorTier3WeatherImmunity?.Value ?? true) &&
+                WardConduitManager.IsPositionInsideActiveWard(__instance.transform.position, DeityType.Thor, 3))
             {
                 // Rain and storms cannot extinguish fires under Thor's ward
                 return false;
@@ -67,7 +99,7 @@ namespace VikingWards.Patches
         [HarmonyPostfix]
         public static void CalculateCold_Postfix(ref bool __result)
         {
-            if (__result && Player.m_localPlayer != null)
+            if (__result && (ModConfig.ThorTier3WeatherImmunity?.Value ?? true) && Player.m_localPlayer != null)
             {
                 if (WardConduitManager.IsPlayerInsideActiveWard(Player.m_localPlayer, DeityType.Thor, 3))
                 {
@@ -80,7 +112,7 @@ namespace VikingWards.Patches
         [HarmonyPostfix]
         public static void CalculateFreezing_Postfix(ref bool __result)
         {
-            if (__result && Player.m_localPlayer != null)
+            if (__result && (ModConfig.ThorTier3WeatherImmunity?.Value ?? true) && Player.m_localPlayer != null)
             {
                 if (WardConduitManager.IsPlayerInsideActiveWard(Player.m_localPlayer, DeityType.Thor, 3))
                 {
@@ -93,7 +125,7 @@ namespace VikingWards.Patches
         [HarmonyPostfix]
         public static void CalculateWet_Postfix(ref bool __result)
         {
-            if (__result && Player.m_localPlayer != null)
+            if (__result && (ModConfig.ThorTier3WeatherImmunity?.Value ?? true) && Player.m_localPlayer != null)
             {
                 if (WardConduitManager.IsPlayerInsideActiveWard(Player.m_localPlayer, DeityType.Thor, 3))
                 {
@@ -104,7 +136,7 @@ namespace VikingWards.Patches
     }
 
     // ==========================================
-    // 4. Character / Player Fall Damage (Odin T3) & Armor (Tyr T2)
+    // 4. Character / Player Fall Damage (Odin T3), Odin L0 PvP Immunity & Armor (Tyr T2)
     // ==========================================
     [HarmonyPatch(typeof(Character))]
     public static class CharacterWardPatch
@@ -115,12 +147,38 @@ namespace VikingWards.Patches
         {
             if (__instance == null || hit == null) return;
 
-            // Odin Tier 3: Zero Fall Damage
+            // Odin Level 0: PvP sanctuary against unauthorized player attack on permitted players
+            if (__instance is Player victimPlayer && (ModConfig.OdinLevel0PvPSanctuary?.Value ?? true))
+            {
+                if (hit.GetAttacker() is Player attackingPlayer && attackingPlayer != victimPlayer)
+                {
+                    foreach (var area in WardConduitManager.GetAllAreas())
+                    {
+                        if (area == null || !WardConduitManager.IsAreaEnabled(area)) continue;
+                        if (WardConduitManager.GetActiveGod(area) != DeityType.Odin) continue;
+
+                        float r = WardConduitManager.CalculateRadius(area);
+                        if (Vector3.Distance(victimPlayer.transform.position, area.transform.position) <= r)
+                        {
+                            if (WardConduitManager.IsPlayerPermitted(area, victimPlayer.GetPlayerID()) &&
+                                !WardConduitManager.IsPlayerPermitted(area, attackingPlayer.GetPlayerID()))
+                            {
+                                // Unauthorized player cannot deal PvP damage to permitted defenders
+                                hit.m_damage = default;
+                                return;
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Odin Tier 3: Configurable Fall Damage Reduction
             if (hit.m_hitType == HitData.HitType.Fall)
             {
                 if (__instance is Player player && WardConduitManager.IsPlayerInsideActiveWard(player, DeityType.Odin, 3))
                 {
-                    hit.m_damage.m_damage = 0f;
+                    float reduction = Mathf.Clamp01((ModConfig.OdinTier3FallDamageReductionPercent?.Value ?? 50f) / 100f);
+                    hit.m_damage.m_damage *= (1f - reduction);
                     return;
                 }
             }
@@ -130,16 +188,17 @@ namespace VikingWards.Patches
         [HarmonyPostfix]
         public static void GetBodyArmor_Postfix(Character __instance, ref float __result)
         {
-            // Tyr Tier 2: +30 Flat Body Armor for permitted defenders
+            // Tyr Tier 2: Configurable Flat Body Armor for permitted defenders
             if (__instance is Player player && WardConduitManager.IsPlayerInsideActiveWard(player, DeityType.Tyr, 2))
             {
-                __result += 30f;
+                float armor = ModConfig.TyrTier2BodyArmor?.Value ?? 25f;
+                __result += armor;
             }
         }
     }
 
     // ==========================================
-    // 5. MonsterAI (Odin T2 Aggro Cloak & Tyr T5 Slow Field)
+    // 5. MonsterAI (Tyr T5 Slow Field) & BaseAI (Odin T2 Aggro Cloak)
     // ==========================================
     [HarmonyPatch(typeof(MonsterAI))]
     public static class MonsterAIWardPatch
@@ -152,12 +211,13 @@ namespace VikingWards.Patches
             var character = __instance.GetComponent<Character>();
             if (character == null) return;
 
-            // Tyr Tier 5: Hostile creatures inside the ward take 35% movement slow
+            // Tyr Tier 5: Hostile creatures inside the ward take configurable movement slow
             if (WardConduitManager.IsPositionInsideActiveWard(__instance.transform.position, DeityType.Tyr, 5))
             {
                 if (!character.IsTamed())
                 {
-                    character.m_speed = character.m_walkSpeed * 0.65f;
+                    float slowFraction = Mathf.Clamp01((ModConfig.TyrTier5EnemySlowPercent?.Value ?? 35f) / 100f);
+                    character.m_speed = character.m_walkSpeed * (1f - slowFraction);
                 }
             }
         }
@@ -172,12 +232,13 @@ namespace VikingWards.Patches
         {
             if (__result && target is Player player)
             {
-                // Odin Tier 2: 85% reduced detection range against wild roaming creatures
+                // Odin Tier 2: Configurable reduced detection range against wild roaming creatures
                 if (WardConduitManager.IsPlayerInsideActiveWard(player, DeityType.Odin, 2))
                 {
                     float dist = Vector3.Distance(__instance.transform.position, player.transform.position);
                     float baseRange = __instance.m_viewRange;
-                    if (dist > (baseRange * 0.15f))
+                    float reduction = Mathf.Clamp01((ModConfig.OdinTier2DetectionReductionPercent?.Value ?? 50f) / 100f);
+                    if (dist > (baseRange * (1f - reduction)))
                     {
                         __result = false; // Cloaked by Odin's shroud
                     }
@@ -187,7 +248,7 @@ namespace VikingWards.Patches
     }
 
     // ==========================================
-    // 6. RandEventSystem (Odin T4: 65% Raid Frequency Reduction)
+    // 6. RandEventSystem (Odin T4: Configurable Raid Frequency Reduction)
     // ==========================================
     [HarmonyPatch(typeof(RandEventSystem))]
     public static class RandEventWardPatch
@@ -203,8 +264,8 @@ namespace VikingWards.Patches
             {
                 if (WardConduitManager.IsPositionInsideActiveWard(point, DeityType.Odin, 4))
                 {
-                    // 65% chance to ignore this base for random raids
-                    if (UnityEngine.Random.value < 0.65f)
+                    float reduction = Mathf.Clamp01((ModConfig.OdinTier4RaidReductionPercent?.Value ?? 50f) / 100f);
+                    if (UnityEngine.Random.value < reduction)
                     {
                         continue;
                     }
@@ -216,7 +277,7 @@ namespace VikingWards.Patches
     }
 
     // ==========================================
-    // 7. Plant Growth (Frey T1: 35% Faster Crops)
+    // 7. Plant Growth (Frey T1: Configurable Faster Crops)
     // ==========================================
     [HarmonyPatch(typeof(Plant))]
     public static class PlantWardPatch
@@ -226,16 +287,17 @@ namespace VikingWards.Patches
         public static void TimeSincePlanted_Postfix(Plant __instance, ref double __result)
         {
             if (__instance == null) return;
-            // Frey Tier 1: 35% faster crop growth (time accelerates by 1.35x)
+            // Frey Tier 1: Configurable faster crop growth
             if (WardConduitManager.IsPositionInsideActiveWard(__instance.transform.position, DeityType.Frey, 1))
             {
-                __result *= 1.35;
+                float speedBonus = (ModConfig.FreyTier1CropGrowthSpeedBonusPercent?.Value ?? 50f) / 100f;
+                __result *= (1.0 + speedBonus);
             }
         }
     }
 
     // ==========================================
-    // 8. Food Duration Freeze (Frey T2)
+    // 8. Food Duration (Frey L0 Consumption Slowdown & T2 Freeze)
     // ==========================================
     [HarmonyPatch(typeof(Player))]
     public static class PlayerFoodWardPatch
@@ -244,16 +306,27 @@ namespace VikingWards.Patches
         [HarmonyPrefix]
         public static void UpdateFood_Prefix(Player __instance, ref float dt, bool forceUpdate)
         {
-            // Frey Tier 2: Frozen food duration while standing inside active ward
-            if (!forceUpdate && WardConduitManager.IsPlayerInsideActiveWard(__instance, DeityType.Frey, 2))
+            if (forceUpdate) return;
+
+            // Frey Tier 2: Completely frozen food duration while standing inside active ward
+            if ((ModConfig.FreyTier2FoodFreeze?.Value ?? true) &&
+                WardConduitManager.IsPlayerInsideActiveWard(__instance, DeityType.Frey, 2))
             {
                 dt = 0f;
+                return;
+            }
+
+            // Frey Level 0: Significantly slowed food consumption rate (50% slower drain)
+            if (WardConduitManager.IsPlayerInsideActiveWard(__instance, DeityType.Frey, 0))
+            {
+                float reduction = Mathf.Clamp01((ModConfig.FreyLevel0FoodDrainReductionPercent?.Value ?? 50f) / 100f);
+                dt *= (1f - reduction);
             }
         }
     }
 
     // ==========================================
-    // 9. CookingStation & Fermenter (Frey T3: 60% Faster)
+    // 9. CookingStation & Fermenter (Frey T3: Configurable Faster Processing)
     // ==========================================
     [HarmonyPatch(typeof(CookingStation))]
     public static class CookingStationWardPatch
@@ -265,7 +338,8 @@ namespace VikingWards.Patches
             if (__instance == null) return;
             if (WardConduitManager.IsPositionInsideActiveWard(__instance.transform.position, DeityType.Frey, 3))
             {
-                __result *= 1.60f; // 60% faster cooking
+                float speedBonus = (ModConfig.FreyTier3CookingSpeedBonusPercent?.Value ?? 60f) / 100f;
+                __result *= (1.0f + speedBonus);
             }
         }
     }
@@ -280,13 +354,14 @@ namespace VikingWards.Patches
             if (__instance == null) return;
             if (WardConduitManager.IsPositionInsideActiveWard(__instance.transform.position, DeityType.Frey, 3))
             {
-                __result *= 1.60; // 60% faster fermentation
+                float speedBonus = (ModConfig.FreyTier3CookingSpeedBonusPercent?.Value ?? 60f) / 100f;
+                __result *= (1.0 + speedBonus);
             }
         }
     }
 
     // ==========================================
-    // 10. Smelter / Windmill (Frey T4: Double Speed)
+    // 10. Smelter / Windmill (Frey T4: Configurable Faster Windmills)
     // ==========================================
     [HarmonyPatch(typeof(Smelter))]
     public static class SmelterWardPatch
@@ -298,13 +373,14 @@ namespace VikingWards.Patches
             if (__instance == null || __instance.m_windmill == null) return; // Only affect windmills
             if (WardConduitManager.IsPositionInsideActiveWard(__instance.transform.position, DeityType.Frey, 4))
             {
-                __result *= 2.0; // Double speed windmill
+                float speedBonus = (ModConfig.FreyTier4WindmillSpeedBonusPercent?.Value ?? 100f) / 100f;
+                __result *= (1.0 + speedBonus);
             }
         }
     }
 
     // ==========================================
-    // 11. Skills XP (Odin T5: +50% Skill XP)
+    // 11. Skills XP (Odin T5: Configurable Skill XP Gain)
     // ==========================================
     [HarmonyPatch(typeof(Skills))]
     public static class SkillsWardPatch
@@ -318,7 +394,8 @@ namespace VikingWards.Patches
             {
                 if (WardConduitManager.IsPlayerInsideActiveWard(player, DeityType.Odin, 5))
                 {
-                    factor *= 1.50f; // +50% skill XP
+                    float xpBonus = (ModConfig.OdinTier5SkillXpBonusPercent?.Value ?? 30f) / 100f;
+                    factor *= (1.0f + xpBonus);
                 }
             }
         }
@@ -336,10 +413,9 @@ namespace VikingWards.Patches
         {
             if (!__result && __instance != null)
             {
-                // Freya Tier 1: 60% faster procreation
+                // Freya Tier 1: Configurable faster procreation
                 if (WardConduitManager.IsPositionInsideActiveWard(__instance.transform.position, DeityType.Freya, 1))
                 {
-                    // Check if pregnancy has reached 60% reduced threshold
                     var nview = __instance.GetComponent<ZNetView>();
                     if (nview != null && nview.IsValid())
                     {
@@ -347,7 +423,9 @@ namespace VikingWards.Patches
                         if (pregnantTicks > 0)
                         {
                             var timeSpan = ZNet.instance.GetTime() - new DateTime(pregnantTicks);
-                            if (timeSpan.TotalSeconds > (__instance.m_pregnancyDuration * 0.40f))
+                            float speedBonus = (ModConfig.FreyaTier1ProcreationSpeedBonusPercent?.Value ?? 60f) / 100f;
+                            float threshold = __instance.m_pregnancyDuration / (1.0f + speedBonus);
+                            if (timeSpan.TotalSeconds > threshold)
                             {
                                 __result = true;
                             }
@@ -372,20 +450,24 @@ namespace VikingWards.Patches
             var nview = __instance.GetComponent<ZNetView>();
             if (nview == null || !nview.IsValid() || !nview.IsOwner()) return;
 
-            // Freya Tier 3: Taming progress 2x as fast
+            // Freya Tier 3: Configurable taming progress acceleration
             if (WardConduitManager.IsPositionInsideActiveWard(__instance.transform.position, DeityType.Freya, 3))
             {
                 if (__instance.IsHungry())
                 {
-                    // Decrease remaining time by an extra 3 seconds per tick
-                    s_decreaseRemainingTime(__instance, 3.0f);
+                    float speedBonus = (ModConfig.FreyaTier3TamingSpeedBonusPercent?.Value ?? 80f) / 100f;
+                    float extraSeconds = 3.0f * speedBonus;
+                    if (extraSeconds > 0f)
+                    {
+                        s_decreaseRemainingTime(__instance, extraSeconds);
+                    }
                 }
             }
         }
     }
 
     // ==========================================
-    // 13. Comfort Level (Freya T4: +3 Comfort)
+    // 13. Comfort Level (Freya T4: Configurable Comfort)
     // ==========================================
     [HarmonyPatch(typeof(SE_Rested))]
     public static class SERestedWardPatch
@@ -396,7 +478,67 @@ namespace VikingWards.Patches
         {
             if (player != null && WardConduitManager.IsPlayerInsideActiveWard(player, DeityType.Freya, 4))
             {
-                __result += 3; // +3 Comfort
+                int bonus = ModConfig.FreyaTier4ComfortBonus?.Value ?? 3;
+                __result += bonus;
+            }
+        }
+    }
+
+    // ==========================================
+    // 14. Crafting & Repair Speed (Thor T4: Craftsman's Spark)
+    // ==========================================
+    [HarmonyPatch(typeof(InventoryGui))]
+    public static class InventoryGuiWardPatch
+    {
+        [HarmonyPatch("UpdateRecipe")]
+        [HarmonyPrefix]
+        public static void UpdateRecipe_Prefix(Player player, ref float dt)
+        {
+            if (player != null && WardConduitManager.IsPlayerInsideActiveWard(player, DeityType.Thor, 4))
+            {
+                float speedBonus = (ModConfig.ThorTier4CraftingSpeedBonusPercent?.Value ?? 60f) / 100f;
+                if (speedBonus > 0f)
+                {
+                    dt *= (1.0f + speedBonus);
+                }
+            }
+        }
+    }
+
+    // ==========================================
+    // 15. Domestic Sanctuary Access (Odin L0: Aegis of the Allfather)
+    // ==========================================
+    [HarmonyPatch(typeof(PrivateArea))]
+    public static class PrivateAreaAccessPatch
+    {
+        private static readonly Action<PrivateArea, bool> s_flashShield =
+            AccessTools.MethodDelegate<Action<PrivateArea, bool>>(AccessTools.Method(typeof(PrivateArea), "FlashShield"));
+
+        [HarmonyPatch(nameof(PrivateArea.CheckAccess))]
+        [HarmonyPostfix]
+        public static void CheckAccess_Postfix(Vector3 point, float radius, bool flash, bool wardCheck, ref bool __result)
+        {
+            if (__result && (ModConfig.OdinLevel0PvPSanctuary?.Value ?? true) && Player.m_localPlayer != null)
+            {
+                foreach (var area in WardConduitManager.GetAllAreas())
+                {
+                    if (area == null || !WardConduitManager.IsAreaEnabled(area)) continue;
+                    if (WardConduitManager.GetActiveGod(area) != DeityType.Odin) continue;
+
+                    float r = WardConduitManager.CalculateRadius(area);
+                    if (Vector3.Distance(point, area.transform.position) <= r + radius)
+                    {
+                        if (!WardConduitManager.IsPlayerPermitted(area, Player.m_localPlayer.GetPlayerID()))
+                        {
+                            if (flash)
+                            {
+                                s_flashShield(area, false);
+                            }
+                            __result = false;
+                            return;
+                        }
+                    }
+                }
             }
         }
     }
