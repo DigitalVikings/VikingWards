@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using BepInEx.Configuration;
 using UnityEngine;
+using VikingLib.Configuration;
 using VikingWards.Conduits;
 using VikingWards.Effects;
 
@@ -72,6 +73,9 @@ namespace VikingWards.Configuration
 
         public static void Init(ConfigFile config)
         {
+            var orphanedEntries = ConfigHelper.GetOrphanedEntries(config);
+            bool migratedAny = false;
+
             // -------------------------------------------------------------------------
             // Section 01 - General
             // -------------------------------------------------------------------------
@@ -80,11 +84,10 @@ namespace VikingWards.Configuration
                 "01 - General",
                 "DynamicRadius",
                 false,
-                new ConfigDescription(
-                    "If true, ward radius scales dynamically with the number of consecrated runes (32m to 68m). If false, the fixed WardRadius value is used.",
-                    null,
-                    new ConfigurationManagerAttributes { Order = 100, IsAdminOnly = true }
-                ),
+                "If true, ward radius scales dynamically with the number of consecrated runes (32m to 68m). If false, the fixed WardRadius value is used.",
+                orphanedEntries,
+                ref migratedAny,
+                order: 100,
                 legacySection: "General"
             );
 
@@ -93,11 +96,11 @@ namespace VikingWards.Configuration
                 "01 - General",
                 "WardRadius",
                 45f,
-                new ConfigDescription(
-                    "Radius of the consecrated ward zone in meters (m).",
-                    new AcceptableValueRange<float>(32f, 68f),
-                    new ConfigurationManagerAttributes { Order = 90, IsAdminOnly = true }
-                ),
+                "Radius of the consecrated ward zone in meters (m).",
+                orphanedEntries,
+                ref migratedAny,
+                order: 90,
+                acceptableValues: new AcceptableValueRange<float>(32f, 68f),
                 legacySection: "General"
             );
 
@@ -109,11 +112,10 @@ namespace VikingWards.Configuration
                 "02 - Odin Ward",
                 "OdinLevel0PvPSanctuary",
                 true,
-                new ConfigDescription(
-                    "Enforces domestic sanctuary preventing unauthorized players in PvP from building, deconstructing, damaging pieces, or opening doors and containers.",
-                    null,
-                    new ConfigurationManagerAttributes { Order = 85, IsAdminOnly = true }
-                ),
+                "Enforces domestic sanctuary preventing unauthorized players in PvP from building, deconstructing, damaging pieces, or opening doors and containers.",
+                orphanedEntries,
+                ref migratedAny,
+                order: 85,
                 legacySection: "02 - Odin Ward",
                 legacyKey: "OdinTier1PvPSanctuary"
             );
@@ -123,11 +125,11 @@ namespace VikingWards.Configuration
                 "02 - Odin Ward",
                 "OdinTier1StaminaRegenPercent",
                 15f,
-                new ConfigDescription(
-                    "Bonus stamina regeneration rate percentage for permitted players inside an active Odin ward at Tier 1 (%).",
-                    new AcceptableValueRange<float>(0f, 100f),
-                    new ConfigurationManagerAttributes { Order = 70, IsAdminOnly = true }
-                ),
+                "Bonus stamina regeneration rate percentage for permitted players inside an active Odin ward at Tier 1 (%).",
+                orphanedEntries,
+                ref migratedAny,
+                order: 70,
+                acceptableValues: new AcceptableValueRange<float>(0f, 100f),
                 legacySection: "02 - Odin Ward",
                 legacyKey: "OdinLevel0StaminaRegenPercent"
             );
@@ -137,11 +139,11 @@ namespace VikingWards.Configuration
                 "02 - Odin Ward",
                 "OdinTier1EitrRegenPercent",
                 15f,
-                new ConfigDescription(
-                    "Bonus Eitr regeneration rate percentage for permitted players inside an active Odin ward at Tier 1 (%).",
-                    new AcceptableValueRange<float>(0f, 100f),
-                    new ConfigurationManagerAttributes { Order = 69, IsAdminOnly = true }
-                ),
+                "Bonus Eitr regeneration rate percentage for permitted players inside an active Odin ward at Tier 1 (%).",
+                orphanedEntries,
+                ref migratedAny,
+                order: 69,
+                acceptableValues: new AcceptableValueRange<float>(0f, 100f),
                 legacySection: "02 - Odin Ward",
                 legacyKey: "OdinLevel0EitrRegenPercent"
             );
@@ -151,11 +153,11 @@ namespace VikingWards.Configuration
                 "02 - Odin Ward",
                 "OdinTier2DetectionReductionPercent",
                 50f,
-                new ConfigDescription(
-                    "Percentage reduction in wild roaming creature detection range outside the ward perimeter (%).",
-                    new AcceptableValueRange<float>(0f, 100f),
-                    new ConfigurationManagerAttributes { Order = 60, IsAdminOnly = true }
-                )
+                "Percentage reduction in wild roaming creature detection range outside the ward perimeter (%).",
+                orphanedEntries,
+                ref migratedAny,
+                order: 60,
+                acceptableValues: new AcceptableValueRange<float>(0f, 100f)
             );
 
             OdinTier3FallDamageReductionPercent = BindWithMigration(
@@ -163,11 +165,11 @@ namespace VikingWards.Configuration
                 "02 - Odin Ward",
                 "OdinTier3FallDamageReductionPercent",
                 50f,
-                new ConfigDescription(
-                    "Percentage of fall damage eliminated for permitted players inside the ward perimeter (%).",
-                    new AcceptableValueRange<float>(0f, 100f),
-                    new ConfigurationManagerAttributes { Order = 50, IsAdminOnly = true }
-                )
+                "Percentage of fall damage eliminated for permitted players inside the ward perimeter (%).",
+                orphanedEntries,
+                ref migratedAny,
+                order: 50,
+                acceptableValues: new AcceptableValueRange<float>(0f, 100f)
             );
 
             OdinTier4RaidReductionPercent = BindWithMigration(
@@ -175,11 +177,11 @@ namespace VikingWards.Configuration
                 "02 - Odin Ward",
                 "OdinTier4RaidReductionPercent",
                 50f,
-                new ConfigDescription(
-                    "Percentage chance to deflect or ignore random base raid events targeting this settlement (%).",
-                    new AcceptableValueRange<float>(0f, 100f),
-                    new ConfigurationManagerAttributes { Order = 40, IsAdminOnly = true }
-                )
+                "Percentage chance to deflect or ignore random base raid events targeting this settlement (%).",
+                orphanedEntries,
+                ref migratedAny,
+                order: 40,
+                acceptableValues: new AcceptableValueRange<float>(0f, 100f)
             );
 
             OdinTier5SkillXpBonusPercent = BindWithMigration(
@@ -187,11 +189,11 @@ namespace VikingWards.Configuration
                 "02 - Odin Ward",
                 "OdinTier5SkillXpBonusPercent",
                 30f,
-                new ConfigDescription(
-                    "Bonus skill XP gain percentage for permitted players inside the ward perimeter (%).",
-                    new AcceptableValueRange<float>(0f, 200f),
-                    new ConfigurationManagerAttributes { Order = 30, IsAdminOnly = true }
-                )
+                "Bonus skill XP gain percentage for permitted players inside the ward perimeter (%).",
+                orphanedEntries,
+                ref migratedAny,
+                order: 30,
+                acceptableValues: new AcceptableValueRange<float>(0f, 200f)
             );
 
             // -------------------------------------------------------------------------
@@ -202,11 +204,11 @@ namespace VikingWards.Configuration
                 "03 - Thor Ward",
                 "ThorLevel0MaxCarryWeight",
                 75f,
-                new ConfigDescription(
-                    "Flat bonus carry weight capacity in kilograms granted to permitted players inside an active Thor ward at Level 0 (kg).",
-                    new AcceptableValueRange<float>(0f, 200f),
-                    new ConfigurationManagerAttributes { Order = 80, IsAdminOnly = true }
-                )
+                "Flat bonus carry weight capacity in kilograms granted to permitted players inside an active Thor ward at Level 0 (kg).",
+                orphanedEntries,
+                ref migratedAny,
+                order: 80,
+                acceptableValues: new AcceptableValueRange<float>(0f, 200f)
             );
 
             ThorTier1PieceArmor = BindWithMigration(
@@ -214,11 +216,11 @@ namespace VikingWards.Configuration
                 "03 - Thor Ward",
                 "ThorTier1PieceArmor",
                 35f,
-                new ConfigDescription(
-                    "Flat piece armor points granted to structural pieces inside the ward against all damage types (pts).",
-                    new AcceptableValueRange<float>(0f, 200f),
-                    new ConfigurationManagerAttributes { Order = 70, IsAdminOnly = true }
-                )
+                "Flat piece armor points granted to structural pieces inside the ward against all damage types (pts).",
+                orphanedEntries,
+                ref migratedAny,
+                order: 70,
+                acceptableValues: new AcceptableValueRange<float>(0f, 200f)
             );
 
             ThorTier2MoveSpeedBonusPercent = BindWithMigration(
@@ -226,11 +228,11 @@ namespace VikingWards.Configuration
                 "03 - Thor Ward",
                 "ThorTier2MoveSpeedBonusPercent",
                 20f,
-                new ConfigDescription(
-                    "Bonus movement and sprint speed percentage for permitted players inside the barrier (%).",
-                    new AcceptableValueRange<float>(0f, 100f),
-                    new ConfigurationManagerAttributes { Order = 60, IsAdminOnly = true }
-                )
+                "Bonus movement and sprint speed percentage for permitted players inside the barrier (%).",
+                orphanedEntries,
+                ref migratedAny,
+                order: 60,
+                acceptableValues: new AcceptableValueRange<float>(0f, 100f)
             );
 
             ThorTier3WeatherImmunity = BindWithMigration(
@@ -238,11 +240,10 @@ namespace VikingWards.Configuration
                 "03 - Thor Ward",
                 "ThorTier3WeatherImmunity",
                 true,
-                new ConfigDescription(
-                    "Immunity to adverse weather debuffs (Freezing, Cold, Wet) and prevents rain from extinguishing fires or decaying wood pieces.",
-                    null,
-                    new ConfigurationManagerAttributes { Order = 50, IsAdminOnly = true }
-                )
+                "Immunity to adverse weather debuffs (Freezing, Cold, Wet) and prevents rain from extinguishing fires or decaying wood pieces.",
+                orphanedEntries,
+                ref migratedAny,
+                order: 50
             );
 
             ThorTier4CraftingSpeedBonusPercent = BindWithMigration(
@@ -250,11 +251,11 @@ namespace VikingWards.Configuration
                 "03 - Thor Ward",
                 "ThorTier4CraftingSpeedBonusPercent",
                 60f,
-                new ConfigDescription(
-                    "Crafting and station production acceleration percentage for permitted players inside the ward (%).",
-                    new AcceptableValueRange<float>(0f, 200f),
-                    new ConfigurationManagerAttributes { Order = 40, IsAdminOnly = true }
-                )
+                "Crafting and station production acceleration percentage for permitted players inside the ward (%).",
+                orphanedEntries,
+                ref migratedAny,
+                order: 40,
+                acceptableValues: new AcceptableValueRange<float>(0f, 200f)
             );
 
             ThorTier5CraftingRefundPercent = BindWithMigration(
@@ -262,11 +263,11 @@ namespace VikingWards.Configuration
                 "03 - Thor Ward",
                 "ThorTier5CraftingRefundPercent",
                 25f,
-                new ConfigDescription(
-                    "Chance percentage to duplicate or refund materials when crafting items and base structures (%).",
-                    new AcceptableValueRange<float>(0f, 100f),
-                    new ConfigurationManagerAttributes { Order = 30, IsAdminOnly = true }
-                )
+                "Chance percentage to duplicate or refund materials when crafting items and base structures (%).",
+                orphanedEntries,
+                ref migratedAny,
+                order: 30,
+                acceptableValues: new AcceptableValueRange<float>(0f, 100f)
             );
 
             // -------------------------------------------------------------------------
@@ -277,11 +278,11 @@ namespace VikingWards.Configuration
                 "04 - Frey Ward",
                 "FreyLevel0FoodDrainReductionPercent",
                 50f,
-                new ConfigDescription(
-                    "Percentage reduction in food burn and drain rate while inside an active Frey ward at Level 0 (%).",
-                    new AcceptableValueRange<float>(0f, 90f),
-                    new ConfigurationManagerAttributes { Order = 80, IsAdminOnly = true }
-                ),
+                "Percentage reduction in food burn and drain rate while inside an active Frey ward at Level 0 (%).",
+                orphanedEntries,
+                ref migratedAny,
+                order: 80,
+                acceptableValues: new AcceptableValueRange<float>(0f, 90f),
                 legacySection: "04 - Frey Ward",
                 legacyKey: "FreyLevel0FoodEffectivenessPercent"
             );
@@ -291,11 +292,11 @@ namespace VikingWards.Configuration
                 "04 - Frey Ward",
                 "FreyTier1CropGrowthSpeedBonusPercent",
                 50f,
-                new ConfigDescription(
-                    "Growth speed acceleration percentage for crops, flora, and saplings planted within the ward (%).",
-                    new AcceptableValueRange<float>(0f, 200f),
-                    new ConfigurationManagerAttributes { Order = 70, IsAdminOnly = true }
-                )
+                "Growth speed acceleration percentage for crops, flora, and saplings planted within the ward (%).",
+                orphanedEntries,
+                ref migratedAny,
+                order: 70,
+                acceptableValues: new AcceptableValueRange<float>(0f, 200f)
             );
 
             FreyTier2FoodFreeze = BindWithMigration(
@@ -303,11 +304,10 @@ namespace VikingWards.Configuration
                 "04 - Frey Ward",
                 "FreyTier2FoodFreeze",
                 true,
-                new ConfigDescription(
-                    "Freezes active food buff decay timers on permitted players while standing inside the ward sphere.",
-                    null,
-                    new ConfigurationManagerAttributes { Order = 60, IsAdminOnly = true }
-                )
+                "Freezes active food buff decay timers on permitted players while standing inside the ward sphere.",
+                orphanedEntries,
+                ref migratedAny,
+                order: 60
             );
 
             FreyTier3CookingSpeedBonusPercent = BindWithMigration(
@@ -315,11 +315,11 @@ namespace VikingWards.Configuration
                 "04 - Frey Ward",
                 "FreyTier3CookingSpeedBonusPercent",
                 60f,
-                new ConfigDescription(
-                    "Processing speed acceleration percentage for cauldrons, fermenters, and cooking stations within the ward (%).",
-                    new AcceptableValueRange<float>(0f, 200f),
-                    new ConfigurationManagerAttributes { Order = 50, IsAdminOnly = true }
-                )
+                "Processing speed acceleration percentage for cauldrons, fermenters, and cooking stations within the ward (%).",
+                orphanedEntries,
+                ref migratedAny,
+                order: 50,
+                acceptableValues: new AcceptableValueRange<float>(0f, 200f)
             );
 
             FreyTier4WindmillSpeedBonusPercent = BindWithMigration(
@@ -327,11 +327,11 @@ namespace VikingWards.Configuration
                 "04 - Frey Ward",
                 "FreyTier4WindmillSpeedBonusPercent",
                 100f,
-                new ConfigDescription(
-                    "Processing speed acceleration percentage for windmills within the ward perimeter (%).",
-                    new AcceptableValueRange<float>(0f, 300f),
-                    new ConfigurationManagerAttributes { Order = 40, IsAdminOnly = true }
-                )
+                "Processing speed acceleration percentage for windmills within the ward perimeter (%).",
+                orphanedEntries,
+                ref migratedAny,
+                order: 40,
+                acceptableValues: new AcceptableValueRange<float>(0f, 300f)
             );
 
             FreyTier5ForagingYieldBonusPercent = BindWithMigration(
@@ -339,11 +339,11 @@ namespace VikingWards.Configuration
                 "04 - Frey Ward",
                 "FreyTier5ForagingYieldBonusPercent",
                 35f,
-                new ConfigDescription(
-                    "Bonus produce yield percentage when gathering and harvesting plants and crops (%).",
-                    new AcceptableValueRange<float>(0f, 100f),
-                    new ConfigurationManagerAttributes { Order = 30, IsAdminOnly = true }
-                )
+                "Bonus produce yield percentage when gathering and harvesting plants and crops (%).",
+                orphanedEntries,
+                ref migratedAny,
+                order: 30,
+                acceptableValues: new AcceptableValueRange<float>(0f, 100f)
             );
 
             // -------------------------------------------------------------------------
@@ -354,11 +354,11 @@ namespace VikingWards.Configuration
                 "05 - Tyr Ward",
                 "TyrLevel0StaggerResistancePercent",
                 35f,
-                new ConfigDescription(
-                    "Bonus poise and stagger resistance percentage for permitted defenders inside an active Tyr ward at Level 0 (%).",
-                    new AcceptableValueRange<float>(0f, 100f),
-                    new ConfigurationManagerAttributes { Order = 80, IsAdminOnly = true }
-                )
+                "Bonus poise and stagger resistance percentage for permitted defenders inside an active Tyr ward at Level 0 (%).",
+                orphanedEntries,
+                ref migratedAny,
+                order: 80,
+                acceptableValues: new AcceptableValueRange<float>(0f, 100f)
             );
 
             TyrLevel0BlockPowerPercent = BindWithMigration(
@@ -366,11 +366,11 @@ namespace VikingWards.Configuration
                 "05 - Tyr Ward",
                 "TyrLevel0BlockPowerPercent",
                 25f,
-                new ConfigDescription(
-                    "Bonus shield and weapon block power percentage for permitted defenders inside an active Tyr ward at Level 0 (%).",
-                    new AcceptableValueRange<float>(0f, 100f),
-                    new ConfigurationManagerAttributes { Order = 79, IsAdminOnly = true }
-                )
+                "Bonus shield and weapon block power percentage for permitted defenders inside an active Tyr ward at Level 0 (%).",
+                orphanedEntries,
+                ref migratedAny,
+                order: 79,
+                acceptableValues: new AcceptableValueRange<float>(0f, 100f)
             );
 
             TyrTier1DamageBonusPercent = BindWithMigration(
@@ -378,11 +378,11 @@ namespace VikingWards.Configuration
                 "05 - Tyr Ward",
                 "TyrTier1DamageBonusPercent",
                 20f,
-                new ConfigDescription(
-                    "Bonus physical damage percentage dealt by permitted defenders while inside the ward boundary (%).",
-                    new AcceptableValueRange<float>(0f, 100f),
-                    new ConfigurationManagerAttributes { Order = 70, IsAdminOnly = true }
-                )
+                "Bonus physical damage percentage dealt by permitted defenders while inside the ward boundary (%).",
+                orphanedEntries,
+                ref migratedAny,
+                order: 70,
+                acceptableValues: new AcceptableValueRange<float>(0f, 100f)
             );
 
             TyrTier2BodyArmor = BindWithMigration(
@@ -390,11 +390,11 @@ namespace VikingWards.Configuration
                 "05 - Tyr Ward",
                 "TyrTier2BodyArmor",
                 25f,
-                new ConfigDescription(
-                    "Flat body armor points granted to permitted defenders inside the ward boundary (pts).",
-                    new AcceptableValueRange<float>(0f, 100f),
-                    new ConfigurationManagerAttributes { Order = 60, IsAdminOnly = true }
-                )
+                "Flat body armor points granted to permitted defenders inside the ward boundary (pts).",
+                orphanedEntries,
+                ref migratedAny,
+                order: 60,
+                acceptableValues: new AcceptableValueRange<float>(0f, 100f)
             );
 
             TyrTier3AttackStaminaEfficiencyPercent = BindWithMigration(
@@ -402,11 +402,11 @@ namespace VikingWards.Configuration
                 "05 - Tyr Ward",
                 "TyrTier3AttackStaminaEfficiencyPercent",
                 35f,
-                new ConfigDescription(
-                    "Weapon attack stamina efficiency percentage for permitted defenders (%).",
-                    new AcceptableValueRange<float>(0f, 100f),
-                    new ConfigurationManagerAttributes { Order = 50, IsAdminOnly = true }
-                )
+                "Weapon attack stamina efficiency percentage for permitted defenders (%).",
+                orphanedEntries,
+                ref migratedAny,
+                order: 50,
+                acceptableValues: new AcceptableValueRange<float>(0f, 100f)
             );
 
             TyrTier4HealthOnKill = BindWithMigration(
@@ -414,11 +414,11 @@ namespace VikingWards.Configuration
                 "05 - Tyr Ward",
                 "TyrTier4HealthOnKill",
                 25f,
-                new ConfigDescription(
-                    "Flat health points restored to permitted defenders upon slaying an enemy inside the ward (HP).",
-                    new AcceptableValueRange<float>(0f, 100f),
-                    new ConfigurationManagerAttributes { Order = 40, IsAdminOnly = true }
-                )
+                "Flat health points restored to permitted defenders upon slaying an enemy inside the ward (HP).",
+                orphanedEntries,
+                ref migratedAny,
+                order: 40,
+                acceptableValues: new AcceptableValueRange<float>(0f, 100f)
             );
 
             TyrTier4StaminaOnKill = BindWithMigration(
@@ -426,11 +426,11 @@ namespace VikingWards.Configuration
                 "05 - Tyr Ward",
                 "TyrTier4StaminaOnKill",
                 25f,
-                new ConfigDescription(
-                    "Flat stamina points restored to permitted defenders upon slaying an enemy inside the ward (pts).",
-                    new AcceptableValueRange<float>(0f, 200f),
-                    new ConfigurationManagerAttributes { Order = 39, IsAdminOnly = true }
-                )
+                "Flat stamina points restored to permitted defenders upon slaying an enemy inside the ward (pts).",
+                orphanedEntries,
+                ref migratedAny,
+                order: 39,
+                acceptableValues: new AcceptableValueRange<float>(0f, 200f)
             );
 
             TyrTier5EnemySlowPercent = BindWithMigration(
@@ -438,11 +438,11 @@ namespace VikingWards.Configuration
                 "05 - Tyr Ward",
                 "TyrTier5EnemySlowPercent",
                 35f,
-                new ConfigDescription(
-                    "Continuous movement speed slow debuff percentage applied to hostile creatures inside the ward (%).",
-                    new AcceptableValueRange<float>(0f, 90f),
-                    new ConfigurationManagerAttributes { Order = 30, IsAdminOnly = true }
-                )
+                "Continuous movement speed slow debuff percentage applied to hostile creatures inside the ward (%).",
+                orphanedEntries,
+                ref migratedAny,
+                order: 30,
+                acceptableValues: new AcceptableValueRange<float>(0f, 90f)
             );
 
             // -------------------------------------------------------------------------
@@ -453,11 +453,11 @@ namespace VikingWards.Configuration
                 "06 - Freya Ward",
                 "FreyaLevel0HealthRegenPercent",
                 100f,
-                new ConfigDescription(
-                    "Bonus health regeneration rate percentage for permitted players inside an active Freya ward at Level 0 (%).",
-                    new AcceptableValueRange<float>(0f, 300f),
-                    new ConfigurationManagerAttributes { Order = 80, IsAdminOnly = true }
-                )
+                "Bonus health regeneration rate percentage for permitted players inside an active Freya ward at Level 0 (%).",
+                orphanedEntries,
+                ref migratedAny,
+                order: 80,
+                acceptableValues: new AcceptableValueRange<float>(0f, 300f)
             );
 
             FreyaTier1ProcreationSpeedBonusPercent = BindWithMigration(
@@ -465,11 +465,11 @@ namespace VikingWards.Configuration
                 "06 - Freya Ward",
                 "FreyaTier1ProcreationSpeedBonusPercent",
                 60f,
-                new ConfigDescription(
-                    "Procreation and mating speed acceleration percentage for tamed animals within the ward (%).",
-                    new AcceptableValueRange<float>(0f, 200f),
-                    new ConfigurationManagerAttributes { Order = 70, IsAdminOnly = true }
-                )
+                "Procreation and mating speed acceleration percentage for tamed animals within the ward (%).",
+                orphanedEntries,
+                ref migratedAny,
+                order: 70,
+                acceptableValues: new AcceptableValueRange<float>(0f, 200f)
             );
 
             FreyaTier2HealthRegenPercent = BindWithMigration(
@@ -477,11 +477,11 @@ namespace VikingWards.Configuration
                 "06 - Freya Ward",
                 "FreyaTier2HealthRegenPercent",
                 150f,
-                new ConfigDescription(
-                    "Accelerated healing surge health regeneration percentage for permitted players inside the perimeter (%).",
-                    new AcceptableValueRange<float>(0f, 300f),
-                    new ConfigurationManagerAttributes { Order = 60, IsAdminOnly = true }
-                )
+                "Accelerated healing surge health regeneration percentage for permitted players inside the perimeter (%).",
+                orphanedEntries,
+                ref migratedAny,
+                order: 60,
+                acceptableValues: new AcceptableValueRange<float>(0f, 300f)
             );
 
             FreyaTier3TamingSpeedBonusPercent = BindWithMigration(
@@ -489,11 +489,11 @@ namespace VikingWards.Configuration
                 "06 - Freya Ward",
                 "FreyaTier3TamingSpeedBonusPercent",
                 80f,
-                new ConfigDescription(
-                    "Taming progress speed acceleration percentage for wild beasts inside the ward (%).",
-                    new AcceptableValueRange<float>(0f, 300f),
-                    new ConfigurationManagerAttributes { Order = 50, IsAdminOnly = true }
-                )
+                "Taming progress speed acceleration percentage for wild beasts inside the ward (%).",
+                orphanedEntries,
+                ref migratedAny,
+                order: 50,
+                acceptableValues: new AcceptableValueRange<float>(0f, 300f)
             );
 
             FreyaTier4ComfortBonus = BindWithMigration(
@@ -501,11 +501,11 @@ namespace VikingWards.Configuration
                 "06 - Freya Ward",
                 "FreyaTier4ComfortBonus",
                 3,
-                new ConfigDescription(
-                    "Flat bonus comfort level added to the settlement while within the ward sphere (pts).",
-                    new AcceptableValueRange<int>(0, 10),
-                    new ConfigurationManagerAttributes { Order = 40, IsAdminOnly = true }
-                )
+                "Flat bonus comfort level added to the settlement while within the ward sphere (pts).",
+                orphanedEntries,
+                ref migratedAny,
+                order: 40,
+                acceptableValues: new AcceptableValueRange<int>(0, 10)
             );
 
             FreyaTier5ToolStaminaEfficiencyPercent = BindWithMigration(
@@ -513,12 +513,14 @@ namespace VikingWards.Configuration
                 "06 - Freya Ward",
                 "FreyaTier5ToolStaminaEfficiencyPercent",
                 60f,
-                new ConfigDescription(
-                    "Tool stamina efficiency percentage (hammer, hoe, cultivator, axes, pickaxes) within the perimeter (%).",
-                    new AcceptableValueRange<float>(0f, 200f),
-                    new ConfigurationManagerAttributes { Order = 30, IsAdminOnly = true }
-                )
+                "Tool stamina efficiency percentage (hammer, hoe, cultivator, axes, pickaxes) within the perimeter (%).",
+                orphanedEntries,
+                ref migratedAny,
+                order: 30,
+                acceptableValues: new AcceptableValueRange<float>(0f, 200f)
             );
+
+            ConfigHelper.SaveIfMigrated(config, migratedAny);
 
             // Hook change events to refresh active wards and player stats
             WardRadius.SettingChanged += OnWardSettingChanged;
@@ -555,11 +557,23 @@ namespace VikingWards.Configuration
             string section,
             string key,
             T defaultValue,
-            ConfigDescription description,
+            string description,
+            Dictionary<ConfigDefinition, string>? orphanedEntries,
+            ref bool migratedAny,
+            int order = 0,
+            AcceptableValueBase? acceptableValues = null,
             string? legacySection = null,
             string? legacyKey = null)
         {
-            T valueToUse = defaultValue;
+            var entry = ConfigHelper.Bind(
+                config,
+                section,
+                key,
+                defaultValue,
+                description,
+                order: order,
+                acceptableValues: acceptableValues,
+                isAdminOnly: true);
 
             if (!string.IsNullOrEmpty(legacySection))
             {
@@ -567,11 +581,26 @@ namespace VikingWards.Configuration
                 var oldDefinition = new ConfigDefinition(legacySection, oldKey);
                 if (config.TryGetEntry<T>(oldDefinition, out var existingOldEntry))
                 {
-                    valueToUse = existingOldEntry.Value;
+                    entry.Value = existingOldEntry.Value;
+                    config.Remove(oldDefinition);
+                    migratedAny = true;
+                }
+                else if (orphanedEntries != null && orphanedEntries.TryGetValue(oldDefinition, out string rawValue))
+                {
+                    try
+                    {
+                        entry.Value = TomlTypeConverter.ConvertToValue<T>(rawValue);
+                        orphanedEntries.Remove(oldDefinition);
+                        migratedAny = true;
+                    }
+                    catch
+                    {
+                        // Ignore malformed legacy values and keep default
+                    }
                 }
             }
 
-            return config.Bind(section, key, valueToUse, description);
+            return entry;
         }
 
         public static float GetWardRadius(int runeCount = 0)

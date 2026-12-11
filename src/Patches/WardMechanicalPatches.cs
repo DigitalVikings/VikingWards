@@ -4,6 +4,7 @@ using HarmonyLib;
 using UnityEngine;
 using VikingWards.Configuration;
 using VikingWards.Conduits;
+using VikingWards.Effects;
 
 namespace VikingWards.Patches
 {
@@ -136,7 +137,7 @@ namespace VikingWards.Patches
     }
 
     // ==========================================
-    // 4. Character / Player Fall Damage (Odin T3), Odin L0 PvP Immunity & Armor (Tyr T2)
+    // 4. Character / Player Fall Damage (Odin T3) & Odin L0 PvP Immunity
     // ==========================================
     [HarmonyPatch(typeof(Character))]
     public static class CharacterWardPatch
@@ -183,18 +184,6 @@ namespace VikingWards.Patches
                 }
             }
         }
-
-        [HarmonyPatch(nameof(Character.GetBodyArmor))]
-        [HarmonyPostfix]
-        public static void GetBodyArmor_Postfix(Character __instance, ref float __result)
-        {
-            // Tyr Tier 2: Configurable Flat Body Armor for permitted defenders
-            if (__instance is Player player && WardConduitManager.IsPlayerInsideActiveWard(player, DeityType.Tyr, 2))
-            {
-                float armor = ModConfig.TyrTier2BodyArmor?.Value ?? 25f;
-                __result += armor;
-            }
-        }
     }
 
     // ==========================================
@@ -203,21 +192,30 @@ namespace VikingWards.Patches
     [HarmonyPatch(typeof(MonsterAI))]
     public static class MonsterAIWardPatch
     {
+        private static readonly AccessTools.FieldRef<BaseAI, Character> s_characterRef =
+            AccessTools.FieldRefAccess<BaseAI, Character>("m_character");
+
+        private static readonly AccessTools.FieldRef<BaseAI, ZNetView> s_nviewRef =
+            AccessTools.FieldRefAccess<BaseAI, ZNetView>("m_nview");
+
         [HarmonyPatch(nameof(MonsterAI.UpdateAI))]
         [HarmonyPrefix]
         public static void UpdateAI_Prefix(MonsterAI __instance)
         {
             if (__instance == null) return;
-            var character = __instance.GetComponent<Character>();
-            if (character == null) return;
+            var nview = s_nviewRef(__instance);
+            if (nview == null || !nview.IsValid() || !nview.IsOwner()) return;
 
-            // Tyr Tier 5: Hostile creatures inside the ward take configurable movement slow
+            var character = s_characterRef(__instance);
+            if (character == null || character.IsDead() || character.IsTamed() || character.IsPlayer()) return;
+
+            // Tyr Tier 5 (Biting Fetters): Apply/refresh short-duration VikingLib slow debuff while inside ward
             if (WardConduitManager.IsPositionInsideActiveWard(__instance.transform.position, DeityType.Tyr, 5))
             {
-                if (!character.IsTamed())
+                float slowFraction = Mathf.Clamp01((ModConfig.TyrTier5EnemySlowPercent?.Value ?? 35f) / 100f);
+                if (slowFraction > 0f)
                 {
-                    float slowFraction = Mathf.Clamp01((ModConfig.TyrTier5EnemySlowPercent?.Value ?? 35f) / 100f);
-                    character.m_speed = character.m_walkSpeed * (1f - slowFraction);
+                    WardStatSyncService.ApplyOrRefreshBitingFetters(character, slowFraction);
                 }
             }
         }
@@ -442,18 +440,26 @@ namespace VikingWards.Patches
         private static readonly Action<Tameable, float> s_decreaseRemainingTime =
             AccessTools.MethodDelegate<Action<Tameable, float>>(AccessTools.Method(typeof(Tameable), "DecreaseRemainingTime"));
 
+        private static readonly AccessTools.FieldRef<Tameable, ZNetView> s_nviewRef =
+            AccessTools.FieldRefAccess<Tameable, ZNetView>("m_nview");
+
+        private static readonly AccessTools.FieldRef<Tameable, MonsterAI> s_monsterAIRef =
+            AccessTools.FieldRefAccess<Tameable, MonsterAI>("m_monsterAI");
+
         [HarmonyPatch("TamingUpdate")]
         [HarmonyPrefix]
         public static void TamingUpdate_Prefix(Tameable __instance)
         {
             if (__instance == null) return;
-            var nview = __instance.GetComponent<ZNetView>();
+            var nview = s_nviewRef(__instance);
             if (nview == null || !nview.IsValid() || !nview.IsOwner()) return;
 
-            // Freya Tier 3: Configurable taming progress acceleration
-            if (WardConduitManager.IsPositionInsideActiveWard(__instance.transform.position, DeityType.Freya, 3))
+            // Freya Tier 3 (Soothing Caress): Accelerate taming on fed, untamed, unalerted beasts inside ward
+            if (!__instance.IsTamed() && !__instance.IsHungry())
             {
-                if (__instance.IsHungry())
+                var monsterAI = s_monsterAIRef(__instance);
+                if (monsterAI != null && !monsterAI.IsAlerted() &&
+                    WardConduitManager.IsPositionInsideActiveWard(__instance.transform.position, DeityType.Freya, 3))
                 {
                     float speedBonus = (ModConfig.FreyaTier3TamingSpeedBonusPercent?.Value ?? 80f) / 100f;
                     float extraSeconds = 3.0f * speedBonus;

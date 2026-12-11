@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using HarmonyLib;
 using UnityEngine;
 using VikingWards.Configuration;
+using VikingWards.Effects;
 
 namespace VikingWards.Conduits
 {
@@ -50,6 +51,14 @@ namespace VikingWards.Conduits
         public static bool IsPlayerPermitted(PrivateArea ward, long playerId)
         {
             if (ward == null) return false;
+            if (playerId != 0L)
+            {
+                var piece = GetPiece(ward);
+                if (piece != null && piece.GetCreator() == playerId)
+                {
+                    return true;
+                }
+            }
             return s_isPermittedRef(ward, playerId);
         }
 
@@ -68,9 +77,17 @@ namespace VikingWards.Conduits
         public static void SetActiveGod(PrivateArea ward, DeityType deity)
         {
             var nv = GetNetView(ward);
-            if (nv == null || !nv.IsValid() || !nv.IsOwner()) return;
+            if (nv == null || !nv.IsValid()) return;
+            if (!nv.IsOwner())
+            {
+                nv.ClaimOwnership();
+            }
             nv.GetZDO().Set(ZDO_GodKey, deity.ToString());
             ApplyVisualAndRadius(ward);
+            if (Player.m_localPlayer != null)
+            {
+                WardStatSyncService.UpdatePlayerStats(Player.m_localPlayer);
+            }
         }
 
         public static HashSet<string> GetUnlockedRites(PrivateArea ward)
@@ -144,6 +161,7 @@ namespace VikingWards.Conduits
             // Rebuild Piece.m_resources so native Piece.DropResources drops 100% of sacrifices
             SyncPieceResources(ward);
             ApplyVisualAndRadius(ward);
+            WardStatSyncService.UpdatePlayerStats(player);
 
             // Audio & VFX feedback
             ward.m_addPermittedEffect?.Create(ward.transform.position, Quaternion.identity);

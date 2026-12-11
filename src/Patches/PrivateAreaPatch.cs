@@ -96,5 +96,15 @@ namespace VikingWards.Patches
                 WardStatSyncService.UpdatePlayerStats(Player.m_localPlayer);
             }
         }
+
+        [HarmonyPatch("OnDestroy")]
+        [HarmonyPostfix]
+        public static void OnDestroy_Postfix()
+        {
+            if (Player.m_localPlayer != null)
+            {
+                WardStatSyncService.UpdatePlayerStats(Player.m_localPlayer);
+            }
+        }
     }
 }

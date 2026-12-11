@@ -1,7 +1,9 @@
 using System.Collections.Generic;
+using HarmonyLib;
 using UnityEngine;
 using VikingLib.Combat;
 using VikingLib.Stats;
+using VikingLib.StatusEffects;
 using VikingWards.Configuration;
 using VikingWards.Conduits;
 
@@ -10,6 +12,60 @@ namespace VikingWards.Effects
     public static class WardStatSyncService
     {
         public const string OwnerKey = "VikingWards";
+        public const string BitingFettersId = "SE_VW_BitingFetters";
+
+        private static readonly int s_bitingFettersHash = BitingFettersId.GetStableHashCode();
+        private static readonly AccessTools.FieldRef<StatusEffect, float> s_statusEffectTimeRef =
+            AccessTools.FieldRefAccess<StatusEffect, float>("m_time");
+        private const float BitingFettersDuration = 1.5f;
+        private static bool s_statusEffectsRegistered;
+
+        public static void RegisterStatusEffects()
+        {
+            if (s_statusEffectsRegistered) return;
+            s_statusEffectsRegistered = true;
+
+            float defaultSlow = Mathf.Clamp((ModConfig.TyrTier5EnemySlowPercent?.Value ?? 35f) / 100f, 0f, 0.95f);
+
+            StatusEffectBuilder.Create(BitingFettersId)
+                .WithName("Biting Fetters")
+                .WithTooltip("Bound by Tyr's iron runes; movement speed is reduced.")
+                .WithIcon(StatusEffectIconFactory.GetCrippleIcon())
+                .AsMultiSlice(SliceAggregationMode.Max, maxSlices: 1, defaultSliceValue: defaultSlow, defaultDuration: BitingFettersDuration)
+                .WithSliceMultiplier(CharacterStats.JogSpeed, slow => Mathf.Clamp(1.0f - slow, 0.05f, 1.0f), "Tyr Biting Fetters")
+                .WithSliceMultiplier(CharacterStats.SwimSpeed, slow => Mathf.Clamp(1.0f - slow, 0.05f, 1.0f), "Tyr Biting Fetters")
+                .WithSliceIconFormat(SliceIconFormat.NegativePercent)
+                .BuildAndRegister();
+        }
+
+        public static void ApplyOrRefreshBitingFetters(Character character, float slowFraction)
+        {
+            if (character == null || character.IsDead()) return;
+
+            float clampedSlow = Mathf.Clamp(slowFraction, 0f, 0.95f);
+            if (clampedSlow <= 0.001f) return;
+
+            if (!s_statusEffectsRegistered)
+            {
+                RegisterStatusEffects();
+            }
+
+            var seman = character.GetSEMan();
+            if (seman == null) return;
+
+            var existing = seman.GetStatusEffect(s_bitingFettersHash);
+            if (existing is VikingStatusEffect vse &&
+                vse.Slices.Count == 1 &&
+                Mathf.Abs(vse.TotalSliceValue - clampedSlow) < 0.001f)
+            {
+                // Zero-allocation in-place timer refresh while creature remains inside the ward
+                vse.Slices[0].DurationRemaining = BitingFettersDuration;
+                s_statusEffectTimeRef(vse) = 0f;
+                return;
+            }
+
+            StatusEffectRegistry.ApplySlice(character, BitingFettersId, clampedSlow, BitingFettersDuration);
+        }
 
         public static void UpdatePlayerStats(Player player)
         {
@@ -46,11 +102,10 @@ namespace VikingWards.Effects
             }
             if (WardConduitManager.IsPlayerInsideActiveWard(player, DeityType.Thor, 2))
             {
-                // Tier 2: Charged Stride (+20% move speed)
+                // Tier 2: Charged Stride (+20% move speed; JogSpeed ONLY since Sprint/Walk/Crouch inherit JogSpeed)
                 float speed = (ModConfig.ThorTier2MoveSpeedBonusPercent?.Value ?? 20f) / 100f;
                 if (speed > 0f)
                 {
-                    mods.Add(StatModifier.Increased(CharacterStats.RunSpeed, speed, "Thor Charged Stride", owner: OwnerKey));
                     mods.Add(StatModifier.Increased(CharacterStats.JogSpeed, speed, "Thor Charged Stride", owner: OwnerKey));
                 }
             }
@@ -100,6 +155,15 @@ namespace VikingWards.Effects
                     mods.Add(StatModifier.Increased(CharacterStats.DamagePhysical, dmg, "Tyr Vanguard Stance", owner: OwnerKey));
                 }
             }
+            if (WardConduitManager.IsPlayerInsideActiveWard(player, DeityType.Tyr, 2))
+            {
+                // Tier 2: Shieldwall Rite (+25 Flat Body Armor)
+                float armor = ModConfig.TyrTier2BodyArmor?.Value ?? 25f;
+                if (armor > 0f)
+                {
+                    mods.Add(StatModifier.Flat(CharacterStats.BodyArmor, armor, "Tyr Shieldwall Rite", owner: OwnerKey));
+                }
+            }
             if (WardConduitManager.IsPlayerInsideActiveWard(player, DeityType.Tyr, 3))
             {
                 // Tier 3: Unyielding Endurance (+35% Attack Stamina Efficiency)
@@ -132,7 +196,7 @@ namespace VikingWards.Effects
                 float baseRegen = (ModConfig.FreyaLevel0HealthRegenPercent?.Value ?? 100f) / 100f;
                 if (baseRegen > 0f)
                 {
-                    mods.Add(StatModifier.Increased(CharacterStats.HealthRegen, baseRegen, "Freya Grace Health Regen", owner: OwnerKey));
+                    mods.Add(StatModifier.Increased(CharacterStats.HealthRegen, baseRegen, "Freya's Ward: Sylvan Grace", owner: OwnerKey));
                 }
             }
             if (WardConduitManager.IsPlayerInsideActiveWard(player, DeityType.Freya, 2))
@@ -141,7 +205,7 @@ namespace VikingWards.Effects
                 float regen = (ModConfig.FreyaTier2HealthRegenPercent?.Value ?? 150f) / 100f;
                 if (regen > 0f)
                 {
-                    mods.Add(StatModifier.Increased(CharacterStats.HealthRegen, regen, "Freya Sylvan Shelter", owner: OwnerKey));
+                    mods.Add(StatModifier.Increased(CharacterStats.HealthRegen, regen, "Freya's Ward: Sylvan Shelter", owner: OwnerKey));
                 }
             }
             if (WardConduitManager.IsPlayerInsideActiveWard(player, DeityType.Freya, 5))
