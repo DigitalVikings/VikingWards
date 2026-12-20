@@ -1,20 +1,9 @@
 using System;
 using System.Collections.Generic;
+using VikingWards.Configuration;
 
 namespace VikingWards.Conduits
 {
-    public sealed class OfferingCost
-    {
-        public string ItemPrefab { get; }
-        public int Amount { get; }
-
-        public OfferingCost(string itemPrefab, int amount)
-        {
-            ItemPrefab = itemPrefab;
-            Amount = amount;
-        }
-    }
-
     public sealed class WardRiteDefinition
     {
         private readonly Func<string>? _descriptionFunc;
@@ -25,8 +14,11 @@ namespace VikingWards.Conduits
         public int Tier { get; }
         public string Name { get; }
         public string RuneGlyph { get; }
+        public string RequiredBossKey { get; }
         public string Description => _descriptionFunc != null ? _descriptionFunc() : _staticDescription;
-        public IReadOnlyList<OfferingCost> Costs { get; }
+        public IReadOnlyList<string> QoLFeatures { get; }
+
+        public float FavorCost => ModConfig.GetTierFavorCost(Tier);
 
         public WardRiteDefinition(
             string id,
@@ -34,17 +26,19 @@ namespace VikingWards.Conduits
             int tier,
             string name,
             string runeGlyph,
+            string requiredBossKey,
             string description,
-            params OfferingCost[] costs)
+            params string[] qolFeatures)
         {
             Id = id;
             Deity = deity;
             Tier = tier;
             Name = name;
             RuneGlyph = runeGlyph;
+            RequiredBossKey = requiredBossKey ?? string.Empty;
             _staticDescription = description;
             _descriptionFunc = null;
-            Costs = costs;
+            QoLFeatures = qolFeatures ?? Array.Empty<string>();
         }
 
         public WardRiteDefinition(
@@ -53,17 +47,19 @@ namespace VikingWards.Conduits
             int tier,
             string name,
             string runeGlyph,
+            string requiredBossKey,
             Func<string> descriptionFunc,
-            params OfferingCost[] costs)
+            params string[] qolFeatures)
         {
             Id = id;
             Deity = deity;
             Tier = tier;
             Name = name;
             RuneGlyph = runeGlyph;
+            RequiredBossKey = requiredBossKey ?? string.Empty;
             _staticDescription = string.Empty;
             _descriptionFunc = descriptionFunc;
-            Costs = costs;
+            QoLFeatures = qolFeatures ?? Array.Empty<string>();
         }
     }
 }

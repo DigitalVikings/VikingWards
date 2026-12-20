@@ -94,6 +94,11 @@
       <HintPath Condition="!Exists('$(ProfilePluginsDir)\ValheimModding-Jotunn\Jotunn.dll') and !Exists('$(APPDATA)\r2modmanPlus-local\Valheim\profiles\$(R2ModmanProfile)\BepInEx\plugins\ValheimModding-Jotunn\Jotunn.dll')">$(APPDATA)\r2modmanPlus-local\Valheim\profiles\DEV\BepInEx\plugins\ValheimModding-Jotunn\Jotunn.dll</HintPath>
       <Private>false</Private>
     </Reference>
+    <Reference Include="VikingHomage">
+      <HintPath Condition="Exists('..\VikingHomage\bin\$(Configuration)\netstandard2.1\VikingHomage.dll')">..\VikingHomage\bin\$(Configuration)\netstandard2.1\VikingHomage.dll</HintPath>
+      <HintPath Condition="!Exists('..\VikingHomage\bin\$(Configuration)\netstandard2.1\VikingHomage.dll') and Exists('$(ProfilePluginsDir)\VikingHomage\VikingHomage.dll')">$(ProfilePluginsDir)\VikingHomage\VikingHomage.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
   </ItemGroup>
 
   <!-- Automated Post-Build Deployment -->

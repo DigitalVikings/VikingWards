@@ -5,8 +5,8 @@ namespace VikingWards.Conduits
         None,
         Odin,
         Thor,
-        Frey,
-        Tyr,
-        Freya
+        Freya,
+        Heimdall,
+        Tyr
     }
 }

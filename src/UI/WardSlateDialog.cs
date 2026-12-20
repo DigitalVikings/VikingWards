@@ -6,6 +6,7 @@ using UnityEngine;
 using UnityEngine.UI;
 using VikingWards.Configuration;
 using VikingWards.Conduits;
+using VikingWards.Integration;
 
 namespace VikingWards.UI
 {
@@ -21,56 +22,47 @@ namespace VikingWards.UI
 
     public sealed class WardSlateDialog : MonoBehaviour
     {
+        private static readonly Color ObsidianBg = new Color(0.06f, 0.05f, 0.08f, 0.96f);
+        private static readonly Color InnerCardBg = new Color(0.10f, 0.09f, 0.13f, 0.92f);
+        private static readonly Color GoldBorder = new Color(0.84f, 0.68f, 0.34f, 0.95f);
+        private static readonly Color GoldText = new Color(0.95f, 0.80f, 0.42f, 1f);
+        private static readonly Color SubtleText = new Color(0.75f, 0.72f, 0.68f, 1f);
+
         private static WardSlateDialog? _instance;
         private static GameObject? _uiRoot;
 
         private PrivateArea? _targetWard;
         private Player? _player;
         private DeityType _selectedDeity = DeityType.Odin;
-        private int _selectedSlotIndex = 0;
+        private int _selectedTier = 1;
         private float _openTime;
+        private float _nextRefreshTime;
 
-        private GameObject? _dialogPanel;
         private Text? _titleText;
-        private Text? _statusText;
+        private Text? _subtitleText;
+        private RectTransform? _favorBarFill;
+        private Image? _favorBarFillImg;
+        private Text? _favorBarText;
 
-        // Selected rite details
-        private Text? _riteTitleText;
-        private Text? _riteDescText;
-        private GameObject? _reqContainer;
-        private readonly List<RequirementCard> _reqCards = new();
+        private Text? _tierTitleText;
+        private Text? _tierDescText;
+        private Text? _tierLockText;
+        private GameObject? _tierProgressRoot;
+        private RectTransform? _tierProgressFill;
+        private Text? _tierProgressText;
 
-        // Bottom action buttons
         private Button? _dedicateBtn;
         private Text? _dedicateBtnText;
-        private Button? _consecrateBtn;
-        private Text? _consecrateBtnText;
+        private Button? _channelSafeBtn;
+        private Text? _channelSafeBtnText;
+        private Button? _channelAllBtn;
+        private Text? _channelAllBtnText;
 
-        private readonly List<Button> _godButtons = new();
-        private readonly List<Button> _slotButtons = new();
-        private readonly List<Text> _slotTexts = new();
+        private readonly List<Image> _deityBtnBorders = new();
+        private readonly List<Image> _tierNodeBgs = new();
+        private readonly List<Text> _tierNodeTexts = new();
 
-        private class RequirementCard
-        {
-            public GameObject Root = null!;
-            public Image Icon = null!;
-            public Text AmountText = null!;
-            public Text NameText = null!;
-        }
-
-        private struct OfferingDisplayData
-        {
-            public string LocalizedName;
-            public Sprite? Icon;
-            public bool IsKnown;
-            public int RequiredAmount;
-            public int CurrentAmount;
-        }
-
-        public static bool IsOpen()
-        {
-            return _instance != null && _instance.gameObject.activeSelf;
-        }
+        public static bool IsOpen() => _instance != null && _instance.gameObject.activeSelf;
 
         public static void Open(PrivateArea ward, Player player)
         {
@@ -84,8 +76,9 @@ namespace VikingWards.UI
                 _instance._targetWard = ward;
                 _instance._player = player;
                 var currentGod = WardConduitManager.GetActiveGod(ward);
-                _instance._selectedDeity = (currentGod != DeityType.None) ? currentGod : DeityType.Odin;
-                _instance._selectedSlotIndex = 0;
+                _instance._selectedDeity = currentGod != DeityType.None ? currentGod : DeityType.Odin;
+                int unlocked = WardConduitManager.GetUnlockedCountForDeity(ward, _instance._selectedDeity);
+                _instance._selectedTier = Math.Min(5, unlocked + 1);
                 _instance.Show();
             }
         }
@@ -100,21 +93,14 @@ namespace VikingWards.UI
 
         private static void CreateUI()
         {
-            Transform? parentTransform = null;
-            if (GUIManager.CustomGUIFront != null)
-            {
-                parentTransform = GUIManager.CustomGUIFront.transform;
-            }
-            else if (Menu.instance != null)
-            {
-                parentTransform = Menu.instance.transform.parent;
-            }
+            Transform? parentTransform = GUIManager.CustomGUIFront != null
+                ? GUIManager.CustomGUIFront.transform
+                : (Menu.instance != null ? Menu.instance.transform.parent : null);
 
             if (parentTransform == null) return;
 
             _uiRoot = new GameObject("VikingWards_UI", typeof(RectTransform));
             _uiRoot.transform.SetParent(parentTransform, false);
-
             var rect = _uiRoot.GetComponent<RectTransform>();
             rect.anchorMin = Vector2.zero;
             rect.anchorMax = Vector2.one;
@@ -129,390 +115,257 @@ namespace VikingWards.UI
         {
             Font font = GUIManager.Instance.AveriaSerifBold ?? Resources.GetBuiltinResource<Font>("Arial.ttf");
 
-            // 1. Dark modal background blocker (clicking outside closes the dialog)
+            // Modal blocker
             var blocker = new GameObject("Blocker", typeof(RectTransform), typeof(Image), typeof(Button));
             blocker.transform.SetParent(transform, false);
             var bRect = blocker.GetComponent<RectTransform>();
             bRect.anchorMin = Vector2.zero;
             bRect.anchorMax = Vector2.one;
             bRect.sizeDelta = Vector2.zero;
-            var bImg = blocker.GetComponent<Image>();
-            bImg.color = new Color(0f, 0f, 0f, 0.65f);
-            var bBtn = blocker.GetComponent<Button>();
-            bBtn.onClick.AddListener(Close);
+            blocker.GetComponent<Image>().color = new Color(0f, 0f, 0f, 0.70f);
+            blocker.GetComponent<Button>().onClick.AddListener(Close);
 
-            // 2. Slate stone frame with Valheim woodpanel styling
-            _dialogPanel = new GameObject("SlatePanel", typeof(RectTransform), typeof(Image));
-            _dialogPanel.transform.SetParent(transform, false);
-            var pRect = _dialogPanel.GetComponent<RectTransform>();
-            pRect.sizeDelta = new Vector2(760f, 560f);
-            pRect.anchorMin = new Vector2(0.5f, 0.5f);
-            pRect.anchorMax = new Vector2(0.5f, 0.5f);
-            GUIManager.Instance.ApplyWoodpanelStyle(_dialogPanel.transform);
+            // Outer gold border frame
+            var frame = new GameObject("ObsidianFrame", typeof(RectTransform), typeof(Image));
+            frame.transform.SetParent(transform, false);
+            var fRect = frame.GetComponent<RectTransform>();
+            fRect.sizeDelta = new Vector2(784f, 544f);
+            fRect.anchorMin = new Vector2(0.5f, 0.5f);
+            fRect.anchorMax = new Vector2(0.5f, 0.5f);
+            frame.GetComponent<Image>().color = GoldBorder;
 
-            // 3. Header Title
-            var titleObj = new GameObject("Title", typeof(RectTransform), typeof(Text));
-            titleObj.transform.SetParent(_dialogPanel.transform, false);
-            var tRect = titleObj.GetComponent<RectTransform>();
-            tRect.anchoredPosition = new Vector2(0f, 245f);
-            tRect.sizeDelta = new Vector2(700f, 35f);
-            _titleText = titleObj.GetComponent<Text>();
-            _titleText.font = font;
-            _titleText.fontSize = 24;
-            _titleText.alignment = TextAnchor.MiddleCenter;
-            _titleText.color = GUIManager.Instance.ValheimOrange;
+            // Inner obsidian panel
+            var panel = new GameObject("ObsidianPanel", typeof(RectTransform), typeof(Image));
+            panel.transform.SetParent(frame.transform, false);
+            var pRect = panel.GetComponent<RectTransform>();
+            pRect.anchorMin = Vector2.zero;
+            pRect.anchorMax = Vector2.one;
+            pRect.offsetMin = new Vector2(2f, 2f);
+            pRect.offsetMax = new Vector2(-2f, -2f);
+            panel.GetComponent<Image>().color = ObsidianBg;
 
-            // 4. Sub Status line
-            var statObj = new GameObject("Status", typeof(RectTransform), typeof(Text));
-            statObj.transform.SetParent(_dialogPanel.transform, false);
-            var sRect = statObj.GetComponent<RectTransform>();
-            sRect.anchoredPosition = new Vector2(0f, 206f);
-            sRect.sizeDelta = new Vector2(700f, 38f);
-            _statusText = statObj.GetComponent<Text>();
-            _statusText.font = font;
-            _statusText.fontSize = 12;
-            _statusText.alignment = TextAnchor.MiddleCenter;
-            _statusText.color = GUIManager.Instance.ValheimBeige;
+            // Title & subtitle
+            _titleText = CreateText(panel.transform, "Title", font, 24, GoldText, new Vector2(0f, 232f), new Vector2(720f, 34f), TextAnchor.MiddleCenter);
+            _subtitleText = CreateText(panel.transform, "Subtitle", font, 12, SubtleText, new Vector2(0f, 200f), new Vector2(720f, 24f), TextAnchor.MiddleCenter);
 
-            // 5. Top Deity Selection Row
-            float startX = -260f;
-            float stepX = 130f;
-            var deities = new[] { DeityType.Odin, DeityType.Thor, DeityType.Frey, DeityType.Tyr, DeityType.Freya };
-
+            // 5-Deity Selector Row
+            var deities = new[] { DeityType.Odin, DeityType.Thor, DeityType.Freya, DeityType.Heimdall, DeityType.Tyr };
+            float startX = -280f;
+            float stepX = 140f;
             for (int i = 0; i < deities.Length; i++)
             {
-                var d = deities[i];
-                var godBtnObj = new GameObject($"GodBtn_{d}", typeof(RectTransform), typeof(Image), typeof(Button));
-                godBtnObj.transform.SetParent(_dialogPanel.transform, false);
-                var gRect = godBtnObj.GetComponent<RectTransform>();
-                gRect.anchoredPosition = new Vector2(startX + (i * stepX), 162f);
-                gRect.sizeDelta = new Vector2(115f, 36f);
+                DeityType d = deities[i];
+                var btnBorder = new GameObject($"DeityBorder_{d}", typeof(RectTransform), typeof(Image));
+                btnBorder.transform.SetParent(panel.transform, false);
+                var dbRect = btnBorder.GetComponent<RectTransform>();
+                dbRect.anchoredPosition = new Vector2(startX + i * stepX, 158f);
+                dbRect.sizeDelta = new Vector2(128f, 38f);
+                var borderImg = btnBorder.GetComponent<Image>();
+                borderImg.color = new Color(0.25f, 0.22f, 0.30f, 0.85f);
+                _deityBtnBorders.Add(borderImg);
 
-                var btn = godBtnObj.GetComponent<Button>();
-                GUIManager.Instance.ApplyButtonStyle(btn, 14);
+                var btnObj = new GameObject($"DeityBtn_{d}", typeof(RectTransform), typeof(Image), typeof(Button));
+                btnObj.transform.SetParent(btnBorder.transform, false);
+                var r = btnObj.GetComponent<RectTransform>();
+                r.anchorMin = Vector2.zero;
+                r.anchorMax = Vector2.one;
+                r.offsetMin = new Vector2(2f, 2f);
+                r.offsetMax = new Vector2(-2f, -2f);
+                btnObj.GetComponent<Image>().color = InnerCardBg;
 
-                var btnTextObj = new GameObject("Label", typeof(RectTransform), typeof(Text));
-                btnTextObj.transform.SetParent(godBtnObj.transform, false);
-                var btRect = btnTextObj.GetComponent<RectTransform>();
-                btRect.sizeDelta = gRect.sizeDelta;
-                var bt = btnTextObj.GetComponent<Text>();
-                bt.font = font;
-                bt.fontSize = 15;
-                bt.alignment = TextAnchor.MiddleCenter;
-                bt.text = d.ToString();
-                bt.color = ModConfig.GetDeityColor(d);
+                var label = CreateText(btnObj.transform, "Label", font, 15, ModConfig.GetDeityColor(d), Vector2.zero, new Vector2(120f, 34f), TextAnchor.MiddleCenter);
+                label.text = d.ToString();
 
-                btn.onClick.AddListener(() =>
+                btnObj.GetComponent<Button>().onClick.AddListener(() =>
                 {
                     _selectedDeity = d;
-                    _selectedSlotIndex = 0;
+                    if (_targetWard != null)
+                    {
+                        int u = WardConduitManager.GetUnlockedCountForDeity(_targetWard, d);
+                        _selectedTier = Math.Min(5, u + 1);
+                    }
                     RefreshUI();
                 });
-                _godButtons.Add(btn);
             }
 
-            // 6. Horizontal Tier Progression Bar (Left to Right: Tier I -> Tier V)
-            float[] tierXPositions = new[] { -250f, -125f, 0f, 125f, 250f };
-            string[] tierRoman = new[] { "I", "II", "III", "IV", "V" };
+            // Player Favor Bar
+            var favorBg = new GameObject("FavorBarBg", typeof(RectTransform), typeof(Image));
+            favorBg.transform.SetParent(panel.transform, false);
+            var fbRect = favorBg.GetComponent<RectTransform>();
+            fbRect.anchoredPosition = new Vector2(0f, 112f);
+            fbRect.sizeDelta = new Vector2(680f, 24f);
+            favorBg.GetComponent<Image>().color = new Color(0.14f, 0.12f, 0.18f, 1f);
 
-            // Connecting arrows between tier boxes
-            for (int i = 0; i < 4; i++)
+            var favorFill = new GameObject("FavorBarFill", typeof(RectTransform), typeof(Image));
+            favorFill.transform.SetParent(favorBg.transform, false);
+            _favorBarFill = favorFill.GetComponent<RectTransform>();
+            _favorBarFill.anchorMin = Vector2.zero;
+            _favorBarFill.anchorMax = new Vector2(0f, 1f);
+            _favorBarFill.offsetMin = Vector2.zero;
+            _favorBarFill.offsetMax = Vector2.zero;
+            _favorBarFillImg = favorFill.GetComponent<Image>();
+            _favorBarFillImg.color = GoldBorder;
+
+            _favorBarText = CreateText(favorBg.transform, "FavorText", font, 12, Color.white, Vector2.zero, new Vector2(670f, 24f), TextAnchor.MiddleCenter);
+
+            // Horizontal T0 -> T5 Progression Bar
+            float nodeStartX = -300f;
+            float nodeStepX = 120f;
+            string[] nodeLabels = { "T0", "T1", "T2", "T3", "T4", "T5" };
+            for (int t = 0; t <= 5; t++)
             {
-                var arrowObj = new GameObject($"TierArrow_{i}", typeof(RectTransform), typeof(Text));
-                arrowObj.transform.SetParent(_dialogPanel.transform, false);
-                var aRect = arrowObj.GetComponent<RectTransform>();
-                aRect.anchoredPosition = new Vector2(-187.5f + (i * 125f), 78f);
-                aRect.sizeDelta = new Vector2(30f, 30f);
-                var aTxt = arrowObj.GetComponent<Text>();
-                aTxt.font = font;
-                aTxt.fontSize = 18;
-                aTxt.alignment = TextAnchor.MiddleCenter;
-                aTxt.text = "➔";
-                aTxt.color = new Color(0.7f, 0.62f, 0.45f, 0.65f);
-            }
+                int tier = t;
+                var nodeObj = new GameObject($"TierNode_{t}", typeof(RectTransform), typeof(Image), typeof(Button));
+                nodeObj.transform.SetParent(panel.transform, false);
+                var nRect = nodeObj.GetComponent<RectTransform>();
+                nRect.anchoredPosition = new Vector2(nodeStartX + t * nodeStepX, 46f);
+                nRect.sizeDelta = new Vector2(106f, 58f);
+                var nImg = nodeObj.GetComponent<Image>();
+                nImg.color = InnerCardBg;
+                _tierNodeBgs.Add(nImg);
 
-            for (int i = 0; i < 5; i++)
-            {
-                int tierIndex = i + 1;
-                var slotObj = new GameObject($"Slot_{tierIndex}", typeof(RectTransform), typeof(Image), typeof(Button));
-                slotObj.transform.SetParent(_dialogPanel.transform, false);
-                var rRect = slotObj.GetComponent<RectTransform>();
-                rRect.anchoredPosition = new Vector2(tierXPositions[i], 78f);
-                rRect.sizeDelta = new Vector2(100f, 64f);
+                var nTxt = CreateText(nodeObj.transform, "NodeText", font, 13, Color.white, Vector2.zero, new Vector2(100f, 54f), TextAnchor.MiddleCenter);
+                nTxt.text = nodeLabels[t];
+                _tierNodeTexts.Add(nTxt);
 
-                var btn = slotObj.GetComponent<Button>();
-                GUIManager.Instance.ApplyButtonStyle(btn, 13);
-
-                var txtObj = new GameObject("RuneText", typeof(RectTransform), typeof(Text));
-                txtObj.transform.SetParent(slotObj.transform, false);
-                var txRect = txtObj.GetComponent<RectTransform>();
-                txRect.sizeDelta = rRect.sizeDelta;
-                var txt = txtObj.GetComponent<Text>();
-                txt.font = font;
-                txt.fontSize = 15;
-                txt.alignment = TextAnchor.MiddleCenter;
-                txt.text = $"Tier {tierRoman[i]}";
-                txt.color = Color.white;
-
-                int localIndex = i;
-                btn.onClick.AddListener(() =>
+                nodeObj.GetComponent<Button>().onClick.AddListener(() =>
                 {
-                    _selectedSlotIndex = localIndex;
+                    _selectedTier = tier;
                     RefreshUI();
                 });
-
-                _slotButtons.Add(btn);
-                _slotTexts.Add(txt);
             }
 
-            // 7. Selected Rite Title & Description
-            var riteTitleObj = new GameObject("RiteTitle", typeof(RectTransform), typeof(Text));
-            riteTitleObj.transform.SetParent(_dialogPanel.transform, false);
-            var rtRect = riteTitleObj.GetComponent<RectTransform>();
-            rtRect.anchoredPosition = new Vector2(0f, 15f);
-            rtRect.sizeDelta = new Vector2(700f, 28f);
-            _riteTitleText = riteTitleObj.GetComponent<Text>();
-            _riteTitleText.font = font;
-            _riteTitleText.fontSize = 17;
-            _riteTitleText.alignment = TextAnchor.MiddleCenter;
-            _riteTitleText.color = GUIManager.Instance.ValheimYellow;
+            // Selected Tier Detail Card
+            var card = new GameObject("TierDetailCard", typeof(RectTransform), typeof(Image));
+            card.transform.SetParent(panel.transform, false);
+            var cRect = card.GetComponent<RectTransform>();
+            cRect.anchoredPosition = new Vector2(0f, -72f);
+            cRect.sizeDelta = new Vector2(690f, 146f);
+            card.GetComponent<Image>().color = InnerCardBg;
 
-            var riteDescObj = new GameObject("RiteDesc", typeof(RectTransform), typeof(Text));
-            riteDescObj.transform.SetParent(_dialogPanel.transform, false);
-            var rdRect = riteDescObj.GetComponent<RectTransform>();
-            rdRect.anchoredPosition = new Vector2(0f, -22f);
-            rdRect.sizeDelta = new Vector2(700f, 48f);
-            _riteDescText = riteDescObj.GetComponent<Text>();
-            _riteDescText.font = font;
-            _riteDescText.fontSize = 13;
-            _riteDescText.alignment = TextAnchor.MiddleCenter;
-            _riteDescText.horizontalOverflow = HorizontalWrapMode.Wrap;
-            _riteDescText.verticalOverflow = VerticalWrapMode.Truncate;
-            _riteDescText.color = GUIManager.Instance.ValheimBeige;
+            _tierTitleText = CreateText(card.transform, "TierTitle", font, 18, GoldText, new Vector2(0f, 44f), new Vector2(660f, 28f), TextAnchor.MiddleCenter);
+            _tierDescText = CreateText(card.transform, "TierDesc", font, 14, Color.white, new Vector2(0f, 6f), new Vector2(640f, 46f), TextAnchor.MiddleCenter);
+            _tierDescText.horizontalOverflow = HorizontalWrapMode.Wrap;
+            _tierLockText = CreateText(card.transform, "TierLock", font, 12, new Color(1f, 0.72f, 0.35f, 1f), new Vector2(0f, -28f), new Vector2(640f, 22f), TextAnchor.MiddleCenter);
 
-            // 8. Requirements Row (Crafting Table Workbench Style)
-            _reqContainer = new GameObject("ReqContainer", typeof(RectTransform));
-            _reqContainer.transform.SetParent(_dialogPanel.transform, false);
-            var rcRect = _reqContainer.GetComponent<RectTransform>();
-            rcRect.anchoredPosition = new Vector2(0f, -95f);
-            rcRect.sizeDelta = new Vector2(700f, 50f);
+            // Tier Favor Progress Bar
+            _tierProgressRoot = new GameObject("TierProgressBg", typeof(RectTransform), typeof(Image));
+            _tierProgressRoot.transform.SetParent(card.transform, false);
+            var tpRect = _tierProgressRoot.GetComponent<RectTransform>();
+            tpRect.anchoredPosition = new Vector2(0f, -50f);
+            tpRect.sizeDelta = new Vector2(560f, 22f);
+            _tierProgressRoot.GetComponent<Image>().color = new Color(0.16f, 0.14f, 0.20f, 1f);
 
-            for (int i = 0; i < 4; i++)
+            var tpFillGo = new GameObject("TierProgressFill", typeof(RectTransform), typeof(Image));
+            tpFillGo.transform.SetParent(_tierProgressRoot.transform, false);
+            _tierProgressFill = tpFillGo.GetComponent<RectTransform>();
+            _tierProgressFill.anchorMin = Vector2.zero;
+            _tierProgressFill.anchorMax = new Vector2(0f, 1f);
+            _tierProgressFill.offsetMin = Vector2.zero;
+            _tierProgressFill.offsetMax = Vector2.zero;
+            tpFillGo.GetComponent<Image>().color = new Color(0.35f, 0.85f, 0.55f, 0.9f);
+
+            _tierProgressText = CreateText(_tierProgressRoot.transform, "TierProgressText", font, 12, Color.white, Vector2.zero, new Vector2(550f, 22f), TextAnchor.MiddleCenter);
+
+            // Action Buttons
+            (_dedicateBtn, _dedicateBtnText) = CreateActionButton(panel.transform, "DedicateBtn", font, new Vector2(-235f, -196f), new Vector2(210f, 44f), () =>
             {
-                var cardObj = new GameObject($"ReqCard_{i}", typeof(RectTransform), typeof(Image));
-                cardObj.transform.SetParent(_reqContainer.transform, false);
-                var cardRect = cardObj.GetComponent<RectTransform>();
-                cardRect.sizeDelta = new Vector2(130f, 46f);
-                var cardImg = cardObj.GetComponent<Image>();
-                cardImg.color = new Color(0.12f, 0.12f, 0.12f, 0.75f);
-
-                // Icon frame
-                var iconFrame = new GameObject("IconFrame", typeof(RectTransform), typeof(Image));
-                iconFrame.transform.SetParent(cardObj.transform, false);
-                var ifRect = iconFrame.GetComponent<RectTransform>();
-                ifRect.anchoredPosition = new Vector2(-42f, 0f);
-                ifRect.sizeDelta = new Vector2(38f, 38f);
-                var ifImg = iconFrame.GetComponent<Image>();
-                ifImg.color = new Color(0.18f, 0.18f, 0.18f, 1f);
-
-                // Item Icon
-                var iconObj = new GameObject("Icon", typeof(RectTransform), typeof(Image));
-                iconObj.transform.SetParent(iconFrame.transform, false);
-                var icRect = iconObj.GetComponent<RectTransform>();
-                icRect.sizeDelta = new Vector2(34f, 34f);
-                var icImg = iconObj.GetComponent<Image>();
-
-                // Quantity Text
-                var amtObj = new GameObject("Amount", typeof(RectTransform), typeof(Text));
-                amtObj.transform.SetParent(cardObj.transform, false);
-                var aRect = amtObj.GetComponent<RectTransform>();
-                aRect.anchoredPosition = new Vector2(18f, 8f);
-                aRect.sizeDelta = new Vector2(75f, 18f);
-                var aText = amtObj.GetComponent<Text>();
-                aText.font = font;
-                aText.fontSize = 13;
-                aText.alignment = TextAnchor.MiddleLeft;
-
-                // Name Text
-                var nameObj = new GameObject("Name", typeof(RectTransform), typeof(Text));
-                nameObj.transform.SetParent(cardObj.transform, false);
-                var nRect = nameObj.GetComponent<RectTransform>();
-                nRect.anchoredPosition = new Vector2(18f, -9f);
-                nRect.sizeDelta = new Vector2(75f, 16f);
-                var nText = nameObj.GetComponent<Text>();
-                nText.font = font;
-                nText.fontSize = 11;
-                nText.alignment = TextAnchor.MiddleLeft;
-
-                _reqCards.Add(new RequirementCard
+                if (_targetWard != null)
                 {
-                    Root = cardObj,
-                    Icon = icImg,
-                    AmountText = aText,
-                    NameText = nText
-                });
-            }
+                    WardConduitManager.SetActiveGod(_targetWard, _selectedDeity);
+                    RefreshUI();
+                }
+            });
 
-            // 9. Bottom Action Buttons: Dedicate Ward (Left) & Consecrate Offering (Right)
-            var dedBtnObj = new GameObject("DedicateBtn", typeof(RectTransform), typeof(Image), typeof(Button));
-            dedBtnObj.transform.SetParent(_dialogPanel.transform, false);
-            var dbRect = dedBtnObj.GetComponent<RectTransform>();
-            dbRect.anchoredPosition = new Vector2(-135f, -188f);
-            dbRect.sizeDelta = new Vector2(240f, 40f);
-            _dedicateBtn = dedBtnObj.GetComponent<Button>();
-            GUIManager.Instance.ApplyButtonStyle(_dedicateBtn, 14);
+            (_channelSafeBtn, _channelSafeBtnText) = CreateActionButton(panel.transform, "ChannelSafeBtn", font, new Vector2(0f, -196f), new Vector2(220f, 44f), () =>
+            {
+                TryChannel(safeMode: true);
+            });
 
-            var dbTextObj = new GameObject("Label", typeof(RectTransform), typeof(Text));
-            dbTextObj.transform.SetParent(dedBtnObj.transform, false);
-            var dbtRect = dbTextObj.GetComponent<RectTransform>();
-            dbtRect.sizeDelta = dbRect.sizeDelta;
-            _dedicateBtnText = dbTextObj.GetComponent<Text>();
-            _dedicateBtnText.font = font;
-            _dedicateBtnText.fontSize = 14;
-            _dedicateBtnText.alignment = TextAnchor.MiddleCenter;
-            _dedicateBtnText.color = GUIManager.Instance.ValheimYellow;
-            _dedicateBtn.onClick.AddListener(OnDedicateClicked);
+            (_channelAllBtn, _channelAllBtnText) = CreateActionButton(panel.transform, "ChannelAllBtn", font, new Vector2(235f, -196f), new Vector2(210f, 44f), () =>
+            {
+                TryChannel(safeMode: false);
+            });
 
-            var consBtnObj = new GameObject("ConsecrateBtn", typeof(RectTransform), typeof(Image), typeof(Button));
-            consBtnObj.transform.SetParent(_dialogPanel.transform, false);
-            var cbRect = consBtnObj.GetComponent<RectTransform>();
-            cbRect.anchoredPosition = new Vector2(135f, -188f);
-            cbRect.sizeDelta = new Vector2(240f, 40f);
-            _consecrateBtn = consBtnObj.GetComponent<Button>();
-            GUIManager.Instance.ApplyButtonStyle(_consecrateBtn, 14);
+            // Close button (top right)
+            var (closeBtn, _) = CreateActionButton(panel.transform, "CloseBtn", font, new Vector2(360f, 240f), new Vector2(32f, 32f), Close);
+            var closeTxt = closeBtn.GetComponentInChildren<Text>();
+            if (closeTxt != null) closeTxt.text = "X";
+        }
 
-            var cbTextObj = new GameObject("Label", typeof(RectTransform), typeof(Text));
-            cbTextObj.transform.SetParent(consBtnObj.transform, false);
-            var cbtRect = cbTextObj.GetComponent<RectTransform>();
-            cbtRect.sizeDelta = cbRect.sizeDelta;
-            _consecrateBtnText = cbTextObj.GetComponent<Text>();
-            _consecrateBtnText.font = font;
-            _consecrateBtnText.fontSize = 14;
-            _consecrateBtnText.alignment = TextAnchor.MiddleCenter;
-            _consecrateBtnText.color = Color.white;
-            _consecrateBtn.onClick.AddListener(OnConsecrateClicked);
+        private void TryChannel(bool safeMode)
+        {
+            if (_targetWard == null || _player == null || _selectedTier <= 0) return;
+            var rites = WardRiteRegistry.GetForDeity(_selectedDeity);
+            if (_selectedTier > rites.Count) return;
 
-            // 10. Close button ('X')
-            var closeObj = new GameObject("CloseBtn", typeof(RectTransform), typeof(Image), typeof(Button));
-            closeObj.transform.SetParent(_dialogPanel.transform, false);
-            var cRect = closeObj.GetComponent<RectTransform>();
-            cRect.anchoredPosition = new Vector2(345f, 245f);
-            cRect.sizeDelta = new Vector2(35f, 35f);
-            var cBtn = closeObj.GetComponent<Button>();
-            GUIManager.Instance.ApplyButtonStyle(cBtn, 14);
+            var rite = rites[_selectedTier - 1];
+            float current = VikingHomageBridge.GetFavor(_player, _selectedDeity);
+            float threshold = VikingHomageBridge.GetDisfavorThreshold(_player);
+            float available = safeMode ? Mathf.Max(0f, current - threshold) : current;
+            if (available <= 0.01f) return;
 
-            var cTextObj = new GameObject("Label", typeof(RectTransform), typeof(Text));
-            cTextObj.transform.SetParent(closeObj.transform, false);
-            var ctRect = cTextObj.GetComponent<RectTransform>();
-            ctRect.sizeDelta = cRect.sizeDelta;
-            var ct = cTextObj.GetComponent<Text>();
-            ct.font = font;
-            ct.fontSize = 16;
-            ct.alignment = TextAnchor.MiddleCenter;
-            ct.text = "X";
-            ct.color = Color.white;
-            cBtn.onClick.AddListener(Close);
+            WardConduitManager.ChannelFavor(_targetWard, _player, rite, available);
+            RefreshUI();
+        }
+
+        private static Text CreateText(Transform parent, string name, Font font, int size, Color color, Vector2 pos, Vector2 sizeDelta, TextAnchor align)
+        {
+            var go = new GameObject(name, typeof(RectTransform), typeof(Text));
+            go.transform.SetParent(parent, false);
+            var r = go.GetComponent<RectTransform>();
+            r.anchoredPosition = pos;
+            r.sizeDelta = sizeDelta;
+            var t = go.GetComponent<Text>();
+            t.font = font;
+            t.fontSize = size;
+            t.color = color;
+            t.alignment = align;
+            t.supportRichText = true;
+            t.raycastTarget = false;
+            return t;
+        }
+
+        private static (Button, Text) CreateActionButton(Transform parent, string name, Font font, Vector2 pos, Vector2 sizeDelta, Action onClick)
+        {
+            var go = new GameObject(name, typeof(RectTransform), typeof(Image), typeof(Button));
+            go.transform.SetParent(parent, false);
+            var r = go.GetComponent<RectTransform>();
+            r.anchoredPosition = pos;
+            r.sizeDelta = sizeDelta;
+            var img = go.GetComponent<Image>();
+            img.color = new Color(0.18f, 0.15f, 0.22f, 0.96f);
+
+            var btn = go.GetComponent<Button>();
+            btn.targetGraphic = img;
+            btn.onClick.AddListener(() => onClick());
+
+            var txt = CreateText(go.transform, "Label", font, 13, GoldText, Vector2.zero, sizeDelta, TextAnchor.MiddleCenter);
+            return (btn, txt);
         }
 
         private void Update()
         {
-            if (!IsOpen()) return;
+            if (!gameObject.activeSelf) return;
 
-            // If player or ward is destroyed/dead, close immediately
-            if (_player == null || _targetWard == null || _player.IsDead())
+            if (Time.time - _openTime > 0.15f && (Input.GetKeyDown(KeyCode.Escape) || Input.GetKeyDown(VikingHomage.Configuration.ModConfig.SpellRadialHotkey.Value)))
             {
                 Close();
                 return;
             }
 
-            // Distance check: automatically close if player walks away from the ward (> 4.5m)
-            float dist = Vector3.Distance(_player.transform.position, _targetWard.transform.position);
-            if (dist > 4.5f)
+            if (Time.realtimeSinceStartup >= _nextRefreshTime)
             {
-                Close();
-                return;
+                _nextRefreshTime = Time.realtimeSinceStartup + 0.5f;
+                RefreshFavorBarOnly();
             }
-
-            // Debounce close input to avoid closing on the same frame as opening
-            if (Time.time < _openTime + 0.25f) return;
-
-            // Close on Escape, Tab, or Gamepad cancel
-            if (Input.GetKeyDown(KeyCode.Escape) || Input.GetKeyDown(KeyCode.Tab) || ZInput.GetKeyDown(KeyCode.Escape, true) || ZInput.GetButtonDown("JoyButtonB"))
-            {
-                Close();
-                return;
-            }
-        }
-
-        private void OnDedicateClicked()
-        {
-            if (_targetWard == null || _player == null) return;
-            WardConduitManager.SetActiveGod(_targetWard, _selectedDeity);
-            _player.Message(MessageHud.MessageType.Center, $"Ward Dedicated to {_selectedDeity}!");
-            RefreshUI();
-        }
-
-        private void OnConsecrateClicked()
-        {
-            if (_targetWard == null || _player == null) return;
-            var rites = WardRiteRegistry.GetForDeity(_selectedDeity);
-            if (_selectedSlotIndex >= rites.Count) return;
-
-            var rite = rites[_selectedSlotIndex];
-            if (WardConduitManager.IsRiteUnlocked(_targetWard, rite.Id)) return;
-
-            if (CanPlayerUnlockRite(_player, rite, out _))
-            {
-                if (WardConduitManager.UnlockRite(_targetWard, _player, rite))
-                {
-                    RefreshUI();
-                }
-            }
-            else
-            {
-                _player.Message(MessageHud.MessageType.Center, "Missing required offerings in inventory!");
-            }
-        }
-
-        private bool CanPlayerUnlockRite(Player player, WardRiteDefinition rite, out List<OfferingDisplayData> offeringList)
-        {
-            offeringList = new List<OfferingDisplayData>();
-            var inv = player.GetInventory();
-            var itemDB = ObjectDB.instance;
-            bool hasAll = true;
-
-            foreach (var cost in rite.Costs)
-            {
-                var prefab = itemDB != null ? itemDB.GetItemPrefab(cost.ItemPrefab) : null;
-                ItemDrop? drop = prefab != null ? prefab.GetComponent<ItemDrop>() : null;
-
-                string sharedName = drop != null ? drop.m_itemData.m_shared.m_name : cost.ItemPrefab;
-                string localizedName = drop != null ? Localization.instance.Localize(sharedName) : cost.ItemPrefab;
-                Sprite? icon = drop != null ? drop.m_itemData.GetIcon() : null;
-
-                // Player material discovery check: m_knownMaterial stores m_shared.m_name
-                bool isKnown = player.IsKnownMaterial(sharedName);
-                int invCount = (inv != null && drop != null) ? inv.CountItems(sharedName) : 0;
-
-                if (invCount < cost.Amount) hasAll = false;
-
-                offeringList.Add(new OfferingDisplayData
-                {
-                    LocalizedName = localizedName,
-                    Icon = icon,
-                    IsKnown = isKnown,
-                    RequiredAmount = cost.Amount,
-                    CurrentAmount = invCount
-                });
-            }
-
-            return hasAll;
         }
 
         private void Show()
         {
             gameObject.SetActive(true);
             _openTime = Time.time;
+            _nextRefreshTime = 0f;
             GUIManager.BlockInput(true);
             RefreshUI();
         }
@@ -530,14 +383,27 @@ namespace VikingWards.UI
 
         private void OnDestroy()
         {
-            if (IsOpen())
+            if (IsOpen()) GUIManager.BlockInput(false);
+            if (_instance == this) _instance = null;
+        }
+
+        private void RefreshFavorBarOnly()
+        {
+            if (_player == null || _favorBarFill == null || _favorBarText == null || _favorBarFillImg == null) return;
+
+            float favor = VikingHomageBridge.GetFavor(_player, _selectedDeity);
+            float cap = Math.Max(1f, VikingHomageBridge.GetFavorCap(_player));
+            float overflowSec = VikingHomageBridge.GetOverflowRemainingSeconds(_player, _selectedDeity);
+
+            _favorBarFill.anchorMax = new Vector2(Mathf.Clamp01(favor / cap), 1f);
+            _favorBarFillImg.color = overflowSec > 0f ? new Color(1f, 0.72f, 0.22f, 0.95f) : ModConfig.GetDeityColor(_selectedDeity);
+
+            string text = $"{_selectedDeity} Favor: {favor:F0} / {cap:F0}";
+            if (overflowSec > 0f)
             {
-                GUIManager.BlockInput(false);
+                text += $"   <color=#FFD766>(Overflow Grace: {Mathf.CeilToInt(overflowSec)}s)</color>";
             }
-            if (_instance == this)
-            {
-                _instance = null;
-            }
+            _favorBarText.text = text;
         }
 
         private void RefreshUI()
@@ -545,19 +411,25 @@ namespace VikingWards.UI
             if (_targetWard == null || _player == null) return;
 
             var activeGod = WardConduitManager.GetActiveGod(_targetWard);
-            int runesCount = WardConduitManager.GetUnlockedCountForDeity(_targetWard, _selectedDeity);
-            float radius = ModConfig.GetWardRadius(runesCount);
+            int unlockedCount = WardConduitManager.GetUnlockedCountForDeity(_targetWard, _selectedDeity);
+            float radius = ModConfig.GetWardRadius(unlockedCount);
 
-            // Title and status
-            _titleText!.text = $"Runic Ward of {_selectedDeity}";
-            string activeTag = (activeGod == _selectedDeity) ? "<color=#55FF55>ACTIVE PATRON</color>" : "<color=#AAAAAA>INACTIVE</color>";
-            string baselineDesc = ModConfig.GetDeityBaselineDescription(_selectedDeity);
-            _statusText!.text = $"{activeTag}  |  Consecrated Runes: {runesCount}/5  |  Zone Radius: {radius:F0}m\n<color=#D4AF37>Level 0 Baseline: {baselineDesc}</color>";
+            _titleText!.text = $"Ward of {_selectedDeity}";
+            string statusTag = activeGod == _selectedDeity ? "<color=#55FF55>ACTIVE PATRON</color>" : "<color=#AAAAAA>INACTIVE</color>";
+            _subtitleText!.text = $"{statusTag}  |  Tier {unlockedCount}/5  |  Radius: {radius:F0}m";
 
-            // Update Dedicate button
+            var deities = new[] { DeityType.Odin, DeityType.Thor, DeityType.Freya, DeityType.Heimdall, DeityType.Tyr };
+            for (int i = 0; i < deities.Length; i++)
+            {
+                _deityBtnBorders[i].color = deities[i] == _selectedDeity ? ModConfig.GetDeityColor(deities[i]) : new Color(0.25f, 0.22f, 0.30f, 0.7f);
+            }
+
+            RefreshFavorBarOnly();
+
+            // Dedicate button
             if (activeGod == _selectedDeity)
             {
-                _dedicateBtnText!.text = $"✓ Dedicated to {_selectedDeity}";
+                _dedicateBtnText!.text = $"<color=#55FF55>✓ Dedicated</color>";
                 _dedicateBtn!.interactable = false;
             }
             else
@@ -566,118 +438,110 @@ namespace VikingWards.UI
                 _dedicateBtn!.interactable = true;
             }
 
-            // Tier slots update
-            string[] tierRoman = new[] { "I", "II", "III", "IV", "V" };
+            // Tier nodes T0..T5
             var rites = WardRiteRegistry.GetForDeity(_selectedDeity);
-            for (int i = 0; i < _slotButtons.Count; i++)
+            Color deityColor = ModConfig.GetDeityColor(_selectedDeity);
+            for (int t = 0; t <= 5; t++)
             {
-                if (i >= rites.Count) continue;
-                var r = rites[i];
-                bool isUnlocked = WardConduitManager.IsRiteUnlocked(_targetWard, r.Id);
-                var btn = _slotButtons[i];
-                var btnImg = btn.GetComponent<Image>();
-                var txt = _slotTexts[i];
-
-                bool isSelected = (i == _selectedSlotIndex);
-
-                if (isSelected)
+                bool isSelected = t == _selectedTier;
+                if (t == 0)
                 {
-                    btnImg.color = new Color(1f, 1f, 1f, 1f);
+                    _tierNodeBgs[t].color = isSelected ? new Color(0.24f, 0.22f, 0.30f, 1f) : InnerCardBg;
+                    _tierNodeTexts[t].text = $"T0\n<size=11><color=#{ColorUtility.ToHtmlStringRGB(deityColor)}>Baseline</color></size>";
                 }
                 else
                 {
-                    btnImg.color = isUnlocked ? new Color(0.85f, 0.85f, 0.85f, 0.95f) : new Color(0.6f, 0.6f, 0.6f, 0.8f);
-                }
+                    var r = rites[t - 1];
+                    bool unlocked = WardConduitManager.IsRiteUnlocked(_targetWard, r.Id);
+                    bool bossOk = WardConduitManager.IsBossRequirementMet(_player, r);
+                    float prog = WardConduitManager.GetRiteProgress(_targetWard, r);
+                    int pct = Mathf.Clamp(Mathf.RoundToInt(prog / Math.Max(1f, r.FavorCost) * 100f), 0, 100);
 
-                if (isUnlocked)
-                {
-                    txt.text = $"Tier {tierRoman[i]}\n<size=11><color=#55FF55>✓ Consecrated</color></size>";
-                    txt.color = isSelected ? Color.white : ModConfig.GetDeityColor(_selectedDeity);
-                }
-                else
-                {
-                    txt.text = $"Tier {tierRoman[i]}";
-                    txt.color = isSelected ? GUIManager.Instance.ValheimYellow : new Color(0.6f, 0.6f, 0.6f);
-                }
-            }
-
-            // Selected rite details
-            if (_selectedSlotIndex >= 0 && _selectedSlotIndex < rites.Count)
-            {
-                var currentRite = rites[_selectedSlotIndex];
-                bool isRiteUnlocked = WardConduitManager.IsRiteUnlocked(_targetWard, currentRite.Id);
-                bool canUnlock = CanPlayerUnlockRite(_player, currentRite, out var offerings);
-
-                _riteTitleText!.text = $"{currentRite.Name}  <color=#A0A0A0>(Tier {currentRite.Tier})</color>";
-                _riteDescText!.text = currentRite.Description;
-
-                // Center requirement cards
-                int reqCount = offerings.Count;
-                float cardSpacing = 140f;
-                float totalWidth = reqCount * cardSpacing;
-                float startX = (-totalWidth / 2f) + (cardSpacing / 2f);
-
-                for (int i = 0; i < _reqCards.Count; i++)
-                {
-                    var card = _reqCards[i];
-                    if (i < reqCount)
+                    _tierNodeBgs[t].color = isSelected ? new Color(0.24f, 0.22f, 0.30f, 1f) : InnerCardBg;
+                    if (unlocked)
                     {
-                        card.Root.SetActive(true);
-                        var rect = card.Root.GetComponent<RectTransform>();
-                        rect.anchoredPosition = new Vector2(startX + (i * cardSpacing), 0f);
-
-                        var data = offerings[i];
-                        if (data.Icon != null)
-                        {
-                            card.Icon.sprite = data.Icon;
-                            card.Icon.enabled = true;
-
-                            if (data.IsKnown)
-                            {
-                                card.Icon.color = Color.white;
-                                card.NameText.text = data.LocalizedName;
-                                card.NameText.color = GUIManager.Instance.ValheimBeige;
-                            }
-                            else
-                            {
-                                // Black silhouette for undiscovered materials
-                                card.Icon.color = new Color(0.06f, 0.06f, 0.06f, 0.98f);
-                                card.NameText.text = "???";
-                                card.NameText.color = new Color(0.6f, 0.6f, 0.6f);
-                            }
-                        }
-                        else
-                        {
-                            card.Icon.enabled = false;
-                            card.NameText.text = data.IsKnown ? data.LocalizedName : "???";
-                        }
-
-                        string countColor = data.CurrentAmount >= data.RequiredAmount ? "#55FF55" : "#FF5555";
-                        card.AmountText.text = $"<color={countColor}>{data.CurrentAmount}</color>/{data.RequiredAmount}";
+                        _tierNodeTexts[t].text = $"T{t}\n<size=11><color=#55FF55>✓ Done</color></size>";
+                    }
+                    else if (!bossOk)
+                    {
+                        _tierNodeTexts[t].text = $"T{t}\n<size=11><color=#FF6666>Locked</color></size>";
                     }
                     else
                     {
-                        card.Root.SetActive(false);
+                        _tierNodeTexts[t].text = $"T{t}\n<size=11><color=#FFD766>{pct}%</color></size>";
                     }
                 }
-
-                // Update Consecrate button
-                if (isRiteUnlocked)
-                {
-                    _consecrateBtnText!.text = "✓ Consecrated";
-                    _consecrateBtn!.interactable = false;
-                }
-                else if (canUnlock)
-                {
-                    _consecrateBtnText!.text = "<color=#55FF55>Consecrate Offering</color>";
-                    _consecrateBtn!.interactable = true;
-                }
-                else
-                {
-                    _consecrateBtnText!.text = "Missing Offerings";
-                    _consecrateBtn!.interactable = false;
-                }
             }
+
+            // Detail card
+            if (_selectedTier == 0)
+            {
+                _tierTitleText!.text = $"{ModConfig.GetDeityBaselineTitle(_selectedDeity)}  <color=#A0A0A0>(Tier 0)</color>";
+                _tierDescText!.text = ModConfig.GetDeityBaselineDescription(_selectedDeity);
+                _tierLockText!.text = "<color=#55FF55>Active immediately while dedicated to this deity.</color>";
+                _tierProgressRoot!.SetActive(false);
+                _channelSafeBtn!.interactable = false;
+                _channelAllBtn!.interactable = false;
+                _channelSafeBtnText!.text = "Channel Safe";
+                _channelAllBtnText!.text = "Channel All";
+                return;
+            }
+
+            var currentRite = rites[_selectedTier - 1];
+            bool isUnlocked = WardConduitManager.IsRiteUnlocked(_targetWard, currentRite.Id);
+            bool prevOk = WardConduitManager.IsPreviousTierUnlocked(_targetWard, currentRite);
+            bool bossMet = WardConduitManager.IsBossRequirementMet(_player, currentRite);
+            float progress = WardConduitManager.GetRiteProgress(_targetWard, currentRite);
+            float cost = currentRite.FavorCost;
+            float remaining = Mathf.Max(0f, cost - progress);
+
+            _tierTitleText!.text = $"{currentRite.Name}  <color=#A0A0A0>(Tier {currentRite.Tier} · {cost:F0} Favor)</color>";
+            _tierDescText!.text = currentRite.Description;
+            _tierProgressRoot!.SetActive(true);
+            _tierProgressFill!.anchorMax = new Vector2(Mathf.Clamp01(progress / Math.Max(1f, cost)), 1f);
+            _tierProgressText!.text = $"{progress:F0} / {cost:F0} Favor";
+
+            if (isUnlocked)
+            {
+                _tierLockText!.text = "<color=#55FF55>✓ Consecrated</color>";
+                _channelSafeBtn!.interactable = false;
+                _channelAllBtn!.interactable = false;
+                _channelSafeBtnText!.text = "Channel Safe";
+                _channelAllBtnText!.text = "Channel All";
+                return;
+            }
+
+            if (!prevOk)
+            {
+                _tierLockText!.text = $"Consecrate Tier {currentRite.Tier - 1} first.";
+                _channelSafeBtn!.interactable = false;
+                _channelAllBtn!.interactable = false;
+                return;
+            }
+
+            if (!bossMet)
+            {
+                string boss = VikingHomageBridge.GetBossDisplayName(currentRite.RequiredBossKey);
+                _tierLockText!.text = $"Defeat {boss} to unlock Tier {currentRite.Tier}.";
+                _channelSafeBtn!.interactable = false;
+                _channelAllBtn!.interactable = false;
+                return;
+            }
+
+            float favor = VikingHomageBridge.GetFavor(_player, _selectedDeity);
+            float disfavor = VikingHomageBridge.GetDisfavorThreshold(_player);
+            float safeAmt = Mathf.Min(remaining, Mathf.Max(0f, favor - disfavor));
+            float allAmt = Mathf.Min(remaining, favor);
+
+            _tierLockText!.text = (allAmt > safeAmt && allAmt > 0.01f)
+                ? $"<color=#FFD766>Channeling all will dip below Disfavor ({disfavor:F0}).</color>"
+                : string.Empty;
+
+            _channelSafeBtn!.interactable = safeAmt > 0.01f;
+            _channelSafeBtnText!.text = safeAmt > 0.01f ? $"Channel Safe ({safeAmt:F0})" : $"Keep {disfavor:F0} (0)";
+
+            _channelAllBtn!.interactable = allAmt > 0.01f;
+            _channelAllBtnText!.text = allAmt > 0.01f ? $"Channel All ({allAmt:F0})" : "No Favor";
         }
     }
 }

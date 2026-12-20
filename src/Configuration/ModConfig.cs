@@ -1,10 +1,8 @@
-using System;
 using System.Collections.Generic;
 using BepInEx.Configuration;
 using UnityEngine;
 using VikingLib.Configuration;
 using VikingWards.Conduits;
-using VikingWards.Effects;
 
 namespace VikingWards.Configuration
 {
@@ -15,593 +13,226 @@ namespace VikingWards.Configuration
         // ==========================================
         public static ConfigEntry<bool> DynamicRadius = null!;
         public static ConfigEntry<float> WardRadius = null!;
+        public static ConfigEntry<bool> RequireBossMilestones = null!;
+        public static ConfigEntry<float> Tier1FavorCost = null!;
+        public static ConfigEntry<float> Tier2FavorCost = null!;
+        public static ConfigEntry<float> Tier3FavorCost = null!;
+        public static ConfigEntry<float> Tier4FavorCost = null!;
+        public static ConfigEntry<float> Tier5FavorCost = null!;
+        public static ConfigEntry<float> DeconstructionFavorRefundPercent = null!;
+        public static ConfigEntry<float> RefundOverflowGraceSeconds = null!;
 
         public static float BaseRadius = 32f;
 
         // ==========================================
-        // 02 - Odin Ward
+        // 02 - Odin Ward (XP Efficiency + Sight/Order QoL)
         // ==========================================
-        public static ConfigEntry<bool> OdinLevel0PvPSanctuary = null!;
-        public static ConfigEntry<float> OdinTier1StaminaRegenPercent = null!;
-        public static ConfigEntry<float> OdinTier1EitrRegenPercent = null!;
-        public static ConfigEntry<float> OdinTier2DetectionReductionPercent = null!;
-        public static ConfigEntry<float> OdinTier3FallDamageReductionPercent = null!;
-        public static ConfigEntry<float> OdinTier4RaidReductionPercent = null!;
-        public static ConfigEntry<float> OdinTier5SkillXpBonusPercent = null!;
+        public static ConfigEntry<float> OdinXpEfficiencyT0 = null!;
+        public static ConfigEntry<float> OdinXpEfficiencyT1 = null!;
+        public static ConfigEntry<float> OdinXpEfficiencyT2 = null!;
+        public static ConfigEntry<float> OdinXpEfficiencyT3 = null!;
+        public static ConfigEntry<float> OdinXpEfficiencyT4 = null!;
+        public static ConfigEntry<float> OdinXpEfficiencyT5 = null!;
 
         // ==========================================
-        // 03 - Thor Ward
+        // 03 - Thor Ward (Crafting Speed + Carry Weight + Forge QoL)
         // ==========================================
-        public static ConfigEntry<float> ThorLevel0MaxCarryWeight = null!;
-        public static ConfigEntry<float> ThorTier1PieceArmor = null!;
-        public static ConfigEntry<float> ThorTier2MoveSpeedBonusPercent = null!;
-        public static ConfigEntry<bool> ThorTier3WeatherImmunity = null!;
-        public static ConfigEntry<float> ThorTier4CraftingSpeedBonusPercent = null!;
-        public static ConfigEntry<float> ThorTier5CraftingRefundPercent = null!;
+        public static ConfigEntry<float> ThorCraftSpeedT0 = null!;
+        public static ConfigEntry<float> ThorCraftSpeedT1 = null!;
+        public static ConfigEntry<float> ThorCraftSpeedT2 = null!;
+        public static ConfigEntry<float> ThorCraftSpeedT3 = null!;
+        public static ConfigEntry<float> ThorCraftSpeedT4 = null!;
+        public static ConfigEntry<float> ThorCraftSpeedT5 = null!;
+
+        public static ConfigEntry<float> ThorCarryWeightT0 = null!;
+        public static ConfigEntry<float> ThorCarryWeightT1 = null!;
+        public static ConfigEntry<float> ThorCarryWeightT2 = null!;
+        public static ConfigEntry<float> ThorCarryWeightT3 = null!;
+        public static ConfigEntry<float> ThorCarryWeightT4 = null!;
+        public static ConfigEntry<float> ThorCarryWeightT5 = null!;
 
         // ==========================================
-        // 04 - Frey Ward
+        // 04 - Freya Ward (Food Duration + Regen/Comfort/Harvest)
         // ==========================================
-        public static ConfigEntry<float> FreyLevel0FoodDrainReductionPercent = null!;
-        public static ConfigEntry<float> FreyTier1CropGrowthSpeedBonusPercent = null!;
-        public static ConfigEntry<bool> FreyTier2FoodFreeze = null!;
-        public static ConfigEntry<float> FreyTier3CookingSpeedBonusPercent = null!;
-        public static ConfigEntry<float> FreyTier4WindmillSpeedBonusPercent = null!;
-        public static ConfigEntry<float> FreyTier5ForagingYieldBonusPercent = null!;
+        public static ConfigEntry<float> FreyaFoodDurationT0 = null!;
+        public static ConfigEntry<float> FreyaFoodDurationT1 = null!;
+        public static ConfigEntry<float> FreyaFoodDurationT2 = null!;
+        public static ConfigEntry<float> FreyaFoodDurationT3 = null!;
+        public static ConfigEntry<float> FreyaFoodDurationT4 = null!;
+        public static ConfigEntry<float> FreyaFoodDurationT5 = null!;
+        public static ConfigEntry<float> FreyaBaselineHealthRegenPercent = null!;
+        public static ConfigEntry<int> FreyaTier2ComfortBonus = null!;
 
         // ==========================================
-        // 05 - Tyr Ward
+        // 05 - Heimdall Ward (Move Speed + Storage/Portal/Stealth)
         // ==========================================
-        public static ConfigEntry<float> TyrLevel0StaggerResistancePercent = null!;
-        public static ConfigEntry<float> TyrLevel0BlockPowerPercent = null!;
-        public static ConfigEntry<float> TyrTier1DamageBonusPercent = null!;
-        public static ConfigEntry<float> TyrTier2BodyArmor = null!;
-        public static ConfigEntry<float> TyrTier3AttackStaminaEfficiencyPercent = null!;
-        public static ConfigEntry<float> TyrTier4HealthOnKill = null!;
-        public static ConfigEntry<float> TyrTier4StaminaOnKill = null!;
-        public static ConfigEntry<float> TyrTier5EnemySlowPercent = null!;
+        public static ConfigEntry<float> HeimdallMoveSpeedT0 = null!;
+        public static ConfigEntry<float> HeimdallMoveSpeedT1 = null!;
+        public static ConfigEntry<float> HeimdallMoveSpeedT2 = null!;
+        public static ConfigEntry<float> HeimdallMoveSpeedT3 = null!;
+        public static ConfigEntry<float> HeimdallMoveSpeedT4 = null!;
+        public static ConfigEntry<float> HeimdallMoveSpeedT5 = null!;
+        public static ConfigEntry<bool> HeimdallRequireWardForPortalRecharge = null!;
+        public static ConfigEntry<float> HeimdallTier4DetectionReductionPercent = null!;
+        public static ConfigEntry<float> HeimdallTier4StaminaRegenPercent = null!;
 
         // ==========================================
-        // 06 - Freya Ward
+        // 06 - Tyr Ward (Armor Efficiency + Combat)
         // ==========================================
-        public static ConfigEntry<float> FreyaLevel0HealthRegenPercent = null!;
-        public static ConfigEntry<float> FreyaTier1ProcreationSpeedBonusPercent = null!;
-        public static ConfigEntry<float> FreyaTier2HealthRegenPercent = null!;
-        public static ConfigEntry<float> FreyaTier3TamingSpeedBonusPercent = null!;
-        public static ConfigEntry<int> FreyaTier4ComfortBonus = null!;
-        public static ConfigEntry<float> FreyaTier5ToolStaminaEfficiencyPercent = null!;
+        public static ConfigEntry<float> TyrArmorEfficiencyT0 = null!;
+        public static ConfigEntry<float> TyrArmorEfficiencyT1 = null!;
+        public static ConfigEntry<float> TyrArmorEfficiencyT2 = null!;
+        public static ConfigEntry<float> TyrArmorEfficiencyT3 = null!;
+        public static ConfigEntry<float> TyrArmorEfficiencyT4 = null!;
+        public static ConfigEntry<float> TyrArmorEfficiencyT5 = null!;
+        public static ConfigEntry<float> TyrTier2AttackStaminaEfficiencyPercent = null!;
+        public static ConfigEntry<float> TyrTier4EnemySlowPercent = null!;
 
         public static void Init(ConfigFile config)
         {
-            var orphanedEntries = ConfigHelper.GetOrphanedEntries(config);
-            bool migratedAny = false;
+            // [01 - General]
+            DynamicRadius = Bind(config, "01 - General", "DynamicRadius", false, "If true, ward radius scales dynamically with consecrated tiers (32m to 68m). If false, uses WardRadius.", 100);
+            WardRadius = Bind(config, "01 - General", "WardRadius", 45f, "Radius of the consecrated ward zone in meters (m).", 90, new AcceptableValueRange<float>(32f, 68f));
+            RequireBossMilestones = Bind(config, "01 - General", "RequireBossMilestones", true, "If true, Tiers 1-5 require defeating Eikthyr, The Elder, Bonemass, Moder, and Yagluth respectively.", 85);
 
-            // -------------------------------------------------------------------------
-            // Section 01 - General
-            // -------------------------------------------------------------------------
-            DynamicRadius = BindWithMigration(
-                config,
-                "01 - General",
-                "DynamicRadius",
-                false,
-                "If true, ward radius scales dynamically with the number of consecrated runes (32m to 68m). If false, the fixed WardRadius value is used.",
-                orphanedEntries,
-                ref migratedAny,
-                order: 100,
-                legacySection: "General"
-            );
+            Tier1FavorCost = Bind(config, "01 - General", "Tier1FavorCost", 100f, "VikingHomage Favor required to consecrate Tier 1.", 70, new AcceptableValueRange<float>(1f, 10000f));
+            Tier2FavorCost = Bind(config, "01 - General", "Tier2FavorCost", 200f, "VikingHomage Favor required to consecrate Tier 2.", 69, new AcceptableValueRange<float>(1f, 10000f));
+            Tier3FavorCost = Bind(config, "01 - General", "Tier3FavorCost", 400f, "VikingHomage Favor required to consecrate Tier 3.", 68, new AcceptableValueRange<float>(1f, 10000f));
+            Tier4FavorCost = Bind(config, "01 - General", "Tier4FavorCost", 800f, "VikingHomage Favor required to consecrate Tier 4.", 67, new AcceptableValueRange<float>(1f, 10000f));
+            Tier5FavorCost = Bind(config, "01 - General", "Tier5FavorCost", 1600f, "VikingHomage Favor required to consecrate Tier 5.", 66, new AcceptableValueRange<float>(1f, 10000f));
 
-            WardRadius = BindWithMigration(
-                config,
-                "01 - General",
-                "WardRadius",
-                45f,
-                "Radius of the consecrated ward zone in meters (m).",
-                orphanedEntries,
-                ref migratedAny,
-                order: 90,
-                acceptableValues: new AcceptableValueRange<float>(32f, 68f),
-                legacySection: "General"
-            );
+            DeconstructionFavorRefundPercent = Bind(config, "01 - General", "DeconstructionFavorRefundPercent", 100f, "Percentage of spent Favor refunded to the player when dismantling a ward (%).", 50, new AcceptableValueRange<float>(0f, 100f));
+            RefundOverflowGraceSeconds = Bind(config, "01 - General", "RefundOverflowGraceSeconds", 180f, "Grace period in seconds (s) before refunded Favor above the player's cap is clamped back down.", 45, new AcceptableValueRange<float>(30f, 600f));
 
-            // -------------------------------------------------------------------------
-            // Section 02 - Odin Ward
-            // -------------------------------------------------------------------------
-            OdinLevel0PvPSanctuary = BindWithMigration(
-                config,
-                "02 - Odin Ward",
-                "OdinLevel0PvPSanctuary",
-                true,
-                "Enforces domestic sanctuary preventing unauthorized players in PvP from building, deconstructing, damaging pieces, or opening doors and containers.",
-                orphanedEntries,
-                ref migratedAny,
-                order: 85,
-                legacySection: "02 - Odin Ward",
-                legacyKey: "OdinTier1PvPSanctuary"
-            );
+            // [02 - Odin Ward]
+            OdinXpEfficiencyT0 = Bind(config, "02 - Odin Ward", "XpEfficiencyT0", 10f, "XP efficiency bonus at Tier 0 (%).", 100, new AcceptableValueRange<float>(0f, 200f));
+            OdinXpEfficiencyT1 = Bind(config, "02 - Odin Ward", "XpEfficiencyT1", 25f, "XP efficiency bonus at Tier 1 (%).", 95, new AcceptableValueRange<float>(0f, 200f));
+            OdinXpEfficiencyT2 = Bind(config, "02 - Odin Ward", "XpEfficiencyT2", 35f, "XP efficiency bonus at Tier 2 (%).", 90, new AcceptableValueRange<float>(0f, 200f));
+            OdinXpEfficiencyT3 = Bind(config, "02 - Odin Ward", "XpEfficiencyT3", 50f, "XP efficiency bonus at Tier 3 (%).", 85, new AcceptableValueRange<float>(0f, 200f));
+            OdinXpEfficiencyT4 = Bind(config, "02 - Odin Ward", "XpEfficiencyT4", 65f, "XP efficiency bonus at Tier 4 (%).", 80, new AcceptableValueRange<float>(0f, 200f));
+            OdinXpEfficiencyT5 = Bind(config, "02 - Odin Ward", "XpEfficiencyT5", 80f, "XP efficiency bonus at Tier 5 (%).", 75, new AcceptableValueRange<float>(0f, 200f));
 
-            OdinTier1StaminaRegenPercent = BindWithMigration(
-                config,
-                "02 - Odin Ward",
-                "OdinTier1StaminaRegenPercent",
-                15f,
-                "Bonus stamina regeneration rate percentage for permitted players inside an active Odin ward at Tier 1 (%).",
-                orphanedEntries,
-                ref migratedAny,
-                order: 70,
-                acceptableValues: new AcceptableValueRange<float>(0f, 100f),
-                legacySection: "02 - Odin Ward",
-                legacyKey: "OdinLevel0StaminaRegenPercent"
-            );
+            // [03 - Thor Ward]
+            ThorCraftSpeedT0 = Bind(config, "03 - Thor Ward", "CraftSpeedT0", 15f, "Crafting speed bonus at Tier 0 (%).", 100, new AcceptableValueRange<float>(0f, 300f));
+            ThorCraftSpeedT1 = Bind(config, "03 - Thor Ward", "CraftSpeedT1", 30f, "Crafting speed bonus at Tier 1 (%).", 95, new AcceptableValueRange<float>(0f, 300f));
+            ThorCraftSpeedT2 = Bind(config, "03 - Thor Ward", "CraftSpeedT2", 45f, "Crafting speed bonus at Tier 2 (%).", 90, new AcceptableValueRange<float>(0f, 300f));
+            ThorCraftSpeedT3 = Bind(config, "03 - Thor Ward", "CraftSpeedT3", 60f, "Crafting speed bonus at Tier 3 (%).", 85, new AcceptableValueRange<float>(0f, 300f));
+            ThorCraftSpeedT4 = Bind(config, "03 - Thor Ward", "CraftSpeedT4", 75f, "Crafting speed bonus at Tier 4 (%).", 80, new AcceptableValueRange<float>(0f, 300f));
+            ThorCraftSpeedT5 = Bind(config, "03 - Thor Ward", "CraftSpeedT5", 90f, "Crafting speed bonus at Tier 5 (%).", 75, new AcceptableValueRange<float>(0f, 300f));
 
-            OdinTier1EitrRegenPercent = BindWithMigration(
-                config,
-                "02 - Odin Ward",
-                "OdinTier1EitrRegenPercent",
-                15f,
-                "Bonus Eitr regeneration rate percentage for permitted players inside an active Odin ward at Tier 1 (%).",
-                orphanedEntries,
-                ref migratedAny,
-                order: 69,
-                acceptableValues: new AcceptableValueRange<float>(0f, 100f),
-                legacySection: "02 - Odin Ward",
-                legacyKey: "OdinLevel0EitrRegenPercent"
-            );
+            ThorCarryWeightT0 = Bind(config, "03 - Thor Ward", "CarryWeightT0", 30f, "Carry weight bonus at Tier 0 (kg).", 60, new AcceptableValueRange<float>(0f, 500f));
+            ThorCarryWeightT1 = Bind(config, "03 - Thor Ward", "CarryWeightT1", 60f, "Carry weight bonus at Tier 1 (kg).", 55, new AcceptableValueRange<float>(0f, 500f));
+            ThorCarryWeightT2 = Bind(config, "03 - Thor Ward", "CarryWeightT2", 90f, "Carry weight bonus at Tier 2 (kg).", 50, new AcceptableValueRange<float>(0f, 500f));
+            ThorCarryWeightT3 = Bind(config, "03 - Thor Ward", "CarryWeightT3", 120f, "Carry weight bonus at Tier 3 (kg).", 45, new AcceptableValueRange<float>(0f, 500f));
+            ThorCarryWeightT4 = Bind(config, "03 - Thor Ward", "CarryWeightT4", 150f, "Carry weight bonus at Tier 4 (kg).", 40, new AcceptableValueRange<float>(0f, 500f));
+            ThorCarryWeightT5 = Bind(config, "03 - Thor Ward", "CarryWeightT5", 180f, "Carry weight bonus at Tier 5 (kg).", 35, new AcceptableValueRange<float>(0f, 500f));
 
-            OdinTier2DetectionReductionPercent = BindWithMigration(
-                config,
-                "02 - Odin Ward",
-                "OdinTier2DetectionReductionPercent",
-                50f,
-                "Percentage reduction in wild roaming creature detection range outside the ward perimeter (%).",
-                orphanedEntries,
-                ref migratedAny,
-                order: 60,
-                acceptableValues: new AcceptableValueRange<float>(0f, 100f)
-            );
+            // [04 - Freya Ward]
+            FreyaFoodDurationT0 = Bind(config, "04 - Freya Ward", "FoodDurationEfficiencyT0", 15f, "Food duration efficiency at Tier 0 (%).", 100, new AcceptableValueRange<float>(0f, 300f));
+            FreyaFoodDurationT1 = Bind(config, "04 - Freya Ward", "FoodDurationEfficiencyT1", 30f, "Food duration efficiency at Tier 1 (%).", 95, new AcceptableValueRange<float>(0f, 300f));
+            FreyaFoodDurationT2 = Bind(config, "04 - Freya Ward", "FoodDurationEfficiencyT2", 45f, "Food duration efficiency at Tier 2 (%).", 90, new AcceptableValueRange<float>(0f, 300f));
+            FreyaFoodDurationT3 = Bind(config, "04 - Freya Ward", "FoodDurationEfficiencyT3", 60f, "Food duration efficiency at Tier 3 (%).", 85, new AcceptableValueRange<float>(0f, 300f));
+            FreyaFoodDurationT4 = Bind(config, "04 - Freya Ward", "FoodDurationEfficiencyT4", 75f, "Food duration efficiency at Tier 4 (%).", 80, new AcceptableValueRange<float>(0f, 300f));
+            FreyaFoodDurationT5 = Bind(config, "04 - Freya Ward", "FoodDurationEfficiencyT5", 90f, "Food duration efficiency at Tier 5 (%).", 75, new AcceptableValueRange<float>(0f, 300f));
+            FreyaBaselineHealthRegenPercent = Bind(config, "04 - Freya Ward", "BaselineHealthRegenPercent", 100f, "Health regeneration bonus inside a Freya ward at Tier 0+ (%).", 60, new AcceptableValueRange<float>(0f, 500f));
+            FreyaTier2ComfortBonus = Bind(config, "04 - Freya Ward", "Tier2ComfortBonus", 2, "Flat Comfort bonus inside a Freya ward at Tier 2+.", 50, new AcceptableValueRange<int>(0, 20));
 
-            OdinTier3FallDamageReductionPercent = BindWithMigration(
-                config,
-                "02 - Odin Ward",
-                "OdinTier3FallDamageReductionPercent",
-                50f,
-                "Percentage of fall damage eliminated for permitted players inside the ward perimeter (%).",
-                orphanedEntries,
-                ref migratedAny,
-                order: 50,
-                acceptableValues: new AcceptableValueRange<float>(0f, 100f)
-            );
+            // [05 - Heimdall Ward]
+            HeimdallMoveSpeedT0 = Bind(config, "05 - Heimdall Ward", "MoveSpeedT0", 10f, "Movement speed bonus at Tier 0 (%).", 100, new AcceptableValueRange<float>(0f, 150f));
+            HeimdallMoveSpeedT1 = Bind(config, "05 - Heimdall Ward", "MoveSpeedT1", 20f, "Movement speed bonus at Tier 1 (%).", 95, new AcceptableValueRange<float>(0f, 150f));
+            HeimdallMoveSpeedT2 = Bind(config, "05 - Heimdall Ward", "MoveSpeedT2", 30f, "Movement speed bonus at Tier 2 (%).", 90, new AcceptableValueRange<float>(0f, 150f));
+            HeimdallMoveSpeedT3 = Bind(config, "05 - Heimdall Ward", "MoveSpeedT3", 40f, "Movement speed bonus at Tier 3 (%).", 85, new AcceptableValueRange<float>(0f, 150f));
+            HeimdallMoveSpeedT4 = Bind(config, "05 - Heimdall Ward", "MoveSpeedT4", 50f, "Movement speed bonus at Tier 4 (%).", 80, new AcceptableValueRange<float>(0f, 150f));
+            HeimdallMoveSpeedT5 = Bind(config, "05 - Heimdall Ward", "MoveSpeedT5", 60f, "Movement speed bonus at Tier 5 (%).", 75, new AcceptableValueRange<float>(0f, 150f));
+            HeimdallRequireWardForPortalRecharge = Bind(config, "05 - Heimdall Ward", "RequireWardForPortalRecharge", true, "If true, XpandedPortal portals do not recharge unless inside an active Tier 2+ Heimdall ward (base recharge rate is divided evenly among portals in the ward, with no bonus regen).", 60);
+            HeimdallTier4DetectionReductionPercent = Bind(config, "05 - Heimdall Ward", "Tier4DetectionReductionPercent", 50f, "Creature detection radius reduction inside a Tier 4+ Heimdall ward (%).", 50, new AcceptableValueRange<float>(0f, 95f));
+            HeimdallTier4StaminaRegenPercent = Bind(config, "05 - Heimdall Ward", "Tier4StaminaRegenPercent", 20f, "Stamina regeneration bonus inside a Tier 4+ Heimdall ward (%).", 45, new AcceptableValueRange<float>(0f, 200f));
 
-            OdinTier4RaidReductionPercent = BindWithMigration(
-                config,
-                "02 - Odin Ward",
-                "OdinTier4RaidReductionPercent",
-                50f,
-                "Percentage chance to deflect or ignore random base raid events targeting this settlement (%).",
-                orphanedEntries,
-                ref migratedAny,
-                order: 40,
-                acceptableValues: new AcceptableValueRange<float>(0f, 100f)
-            );
-
-            OdinTier5SkillXpBonusPercent = BindWithMigration(
-                config,
-                "02 - Odin Ward",
-                "OdinTier5SkillXpBonusPercent",
-                30f,
-                "Bonus skill XP gain percentage for permitted players inside the ward perimeter (%).",
-                orphanedEntries,
-                ref migratedAny,
-                order: 30,
-                acceptableValues: new AcceptableValueRange<float>(0f, 200f)
-            );
-
-            // -------------------------------------------------------------------------
-            // Section 03 - Thor Ward
-            // -------------------------------------------------------------------------
-            ThorLevel0MaxCarryWeight = BindWithMigration(
-                config,
-                "03 - Thor Ward",
-                "ThorLevel0MaxCarryWeight",
-                75f,
-                "Flat bonus carry weight capacity in kilograms granted to permitted players inside an active Thor ward at Level 0 (kg).",
-                orphanedEntries,
-                ref migratedAny,
-                order: 80,
-                acceptableValues: new AcceptableValueRange<float>(0f, 200f)
-            );
-
-            ThorTier1PieceArmor = BindWithMigration(
-                config,
-                "03 - Thor Ward",
-                "ThorTier1PieceArmor",
-                35f,
-                "Flat piece armor points granted to structural pieces inside the ward against all damage types (pts).",
-                orphanedEntries,
-                ref migratedAny,
-                order: 70,
-                acceptableValues: new AcceptableValueRange<float>(0f, 200f)
-            );
-
-            ThorTier2MoveSpeedBonusPercent = BindWithMigration(
-                config,
-                "03 - Thor Ward",
-                "ThorTier2MoveSpeedBonusPercent",
-                20f,
-                "Bonus movement and sprint speed percentage for permitted players inside the barrier (%).",
-                orphanedEntries,
-                ref migratedAny,
-                order: 60,
-                acceptableValues: new AcceptableValueRange<float>(0f, 100f)
-            );
-
-            ThorTier3WeatherImmunity = BindWithMigration(
-                config,
-                "03 - Thor Ward",
-                "ThorTier3WeatherImmunity",
-                true,
-                "Immunity to adverse weather debuffs (Freezing, Cold, Wet) and prevents rain from extinguishing fires or decaying wood pieces.",
-                orphanedEntries,
-                ref migratedAny,
-                order: 50
-            );
-
-            ThorTier4CraftingSpeedBonusPercent = BindWithMigration(
-                config,
-                "03 - Thor Ward",
-                "ThorTier4CraftingSpeedBonusPercent",
-                60f,
-                "Crafting and station production acceleration percentage for permitted players inside the ward (%).",
-                orphanedEntries,
-                ref migratedAny,
-                order: 40,
-                acceptableValues: new AcceptableValueRange<float>(0f, 200f)
-            );
-
-            ThorTier5CraftingRefundPercent = BindWithMigration(
-                config,
-                "03 - Thor Ward",
-                "ThorTier5CraftingRefundPercent",
-                25f,
-                "Chance percentage to duplicate or refund materials when crafting items and base structures (%).",
-                orphanedEntries,
-                ref migratedAny,
-                order: 30,
-                acceptableValues: new AcceptableValueRange<float>(0f, 100f)
-            );
-
-            // -------------------------------------------------------------------------
-            // Section 04 - Frey Ward
-            // -------------------------------------------------------------------------
-            FreyLevel0FoodDrainReductionPercent = BindWithMigration(
-                config,
-                "04 - Frey Ward",
-                "FreyLevel0FoodDrainReductionPercent",
-                50f,
-                "Percentage reduction in food burn and drain rate while inside an active Frey ward at Level 0 (%).",
-                orphanedEntries,
-                ref migratedAny,
-                order: 80,
-                acceptableValues: new AcceptableValueRange<float>(0f, 90f),
-                legacySection: "04 - Frey Ward",
-                legacyKey: "FreyLevel0FoodEffectivenessPercent"
-            );
-
-            FreyTier1CropGrowthSpeedBonusPercent = BindWithMigration(
-                config,
-                "04 - Frey Ward",
-                "FreyTier1CropGrowthSpeedBonusPercent",
-                50f,
-                "Growth speed acceleration percentage for crops, flora, and saplings planted within the ward (%).",
-                orphanedEntries,
-                ref migratedAny,
-                order: 70,
-                acceptableValues: new AcceptableValueRange<float>(0f, 200f)
-            );
-
-            FreyTier2FoodFreeze = BindWithMigration(
-                config,
-                "04 - Frey Ward",
-                "FreyTier2FoodFreeze",
-                true,
-                "Freezes active food buff decay timers on permitted players while standing inside the ward sphere.",
-                orphanedEntries,
-                ref migratedAny,
-                order: 60
-            );
-
-            FreyTier3CookingSpeedBonusPercent = BindWithMigration(
-                config,
-                "04 - Frey Ward",
-                "FreyTier3CookingSpeedBonusPercent",
-                60f,
-                "Processing speed acceleration percentage for cauldrons, fermenters, and cooking stations within the ward (%).",
-                orphanedEntries,
-                ref migratedAny,
-                order: 50,
-                acceptableValues: new AcceptableValueRange<float>(0f, 200f)
-            );
-
-            FreyTier4WindmillSpeedBonusPercent = BindWithMigration(
-                config,
-                "04 - Frey Ward",
-                "FreyTier4WindmillSpeedBonusPercent",
-                100f,
-                "Processing speed acceleration percentage for windmills within the ward perimeter (%).",
-                orphanedEntries,
-                ref migratedAny,
-                order: 40,
-                acceptableValues: new AcceptableValueRange<float>(0f, 300f)
-            );
-
-            FreyTier5ForagingYieldBonusPercent = BindWithMigration(
-                config,
-                "04 - Frey Ward",
-                "FreyTier5ForagingYieldBonusPercent",
-                35f,
-                "Bonus produce yield percentage when gathering and harvesting plants and crops (%).",
-                orphanedEntries,
-                ref migratedAny,
-                order: 30,
-                acceptableValues: new AcceptableValueRange<float>(0f, 100f)
-            );
-
-            // -------------------------------------------------------------------------
-            // Section 05 - Tyr Ward
-            // -------------------------------------------------------------------------
-            TyrLevel0StaggerResistancePercent = BindWithMigration(
-                config,
-                "05 - Tyr Ward",
-                "TyrLevel0StaggerResistancePercent",
-                35f,
-                "Bonus poise and stagger resistance percentage for permitted defenders inside an active Tyr ward at Level 0 (%).",
-                orphanedEntries,
-                ref migratedAny,
-                order: 80,
-                acceptableValues: new AcceptableValueRange<float>(0f, 100f)
-            );
-
-            TyrLevel0BlockPowerPercent = BindWithMigration(
-                config,
-                "05 - Tyr Ward",
-                "TyrLevel0BlockPowerPercent",
-                25f,
-                "Bonus shield and weapon block power percentage for permitted defenders inside an active Tyr ward at Level 0 (%).",
-                orphanedEntries,
-                ref migratedAny,
-                order: 79,
-                acceptableValues: new AcceptableValueRange<float>(0f, 100f)
-            );
-
-            TyrTier1DamageBonusPercent = BindWithMigration(
-                config,
-                "05 - Tyr Ward",
-                "TyrTier1DamageBonusPercent",
-                20f,
-                "Bonus physical damage percentage dealt by permitted defenders while inside the ward boundary (%).",
-                orphanedEntries,
-                ref migratedAny,
-                order: 70,
-                acceptableValues: new AcceptableValueRange<float>(0f, 100f)
-            );
-
-            TyrTier2BodyArmor = BindWithMigration(
-                config,
-                "05 - Tyr Ward",
-                "TyrTier2BodyArmor",
-                25f,
-                "Flat body armor points granted to permitted defenders inside the ward boundary (pts).",
-                orphanedEntries,
-                ref migratedAny,
-                order: 60,
-                acceptableValues: new AcceptableValueRange<float>(0f, 100f)
-            );
-
-            TyrTier3AttackStaminaEfficiencyPercent = BindWithMigration(
-                config,
-                "05 - Tyr Ward",
-                "TyrTier3AttackStaminaEfficiencyPercent",
-                35f,
-                "Weapon attack stamina efficiency percentage for permitted defenders (%).",
-                orphanedEntries,
-                ref migratedAny,
-                order: 50,
-                acceptableValues: new AcceptableValueRange<float>(0f, 100f)
-            );
-
-            TyrTier4HealthOnKill = BindWithMigration(
-                config,
-                "05 - Tyr Ward",
-                "TyrTier4HealthOnKill",
-                25f,
-                "Flat health points restored to permitted defenders upon slaying an enemy inside the ward (HP).",
-                orphanedEntries,
-                ref migratedAny,
-                order: 40,
-                acceptableValues: new AcceptableValueRange<float>(0f, 100f)
-            );
-
-            TyrTier4StaminaOnKill = BindWithMigration(
-                config,
-                "05 - Tyr Ward",
-                "TyrTier4StaminaOnKill",
-                25f,
-                "Flat stamina points restored to permitted defenders upon slaying an enemy inside the ward (pts).",
-                orphanedEntries,
-                ref migratedAny,
-                order: 39,
-                acceptableValues: new AcceptableValueRange<float>(0f, 200f)
-            );
-
-            TyrTier5EnemySlowPercent = BindWithMigration(
-                config,
-                "05 - Tyr Ward",
-                "TyrTier5EnemySlowPercent",
-                35f,
-                "Continuous movement speed slow debuff percentage applied to hostile creatures inside the ward (%).",
-                orphanedEntries,
-                ref migratedAny,
-                order: 30,
-                acceptableValues: new AcceptableValueRange<float>(0f, 90f)
-            );
-
-            // -------------------------------------------------------------------------
-            // Section 06 - Freya Ward
-            // -------------------------------------------------------------------------
-            FreyaLevel0HealthRegenPercent = BindWithMigration(
-                config,
-                "06 - Freya Ward",
-                "FreyaLevel0HealthRegenPercent",
-                100f,
-                "Bonus health regeneration rate percentage for permitted players inside an active Freya ward at Level 0 (%).",
-                orphanedEntries,
-                ref migratedAny,
-                order: 80,
-                acceptableValues: new AcceptableValueRange<float>(0f, 300f)
-            );
-
-            FreyaTier1ProcreationSpeedBonusPercent = BindWithMigration(
-                config,
-                "06 - Freya Ward",
-                "FreyaTier1ProcreationSpeedBonusPercent",
-                60f,
-                "Procreation and mating speed acceleration percentage for tamed animals within the ward (%).",
-                orphanedEntries,
-                ref migratedAny,
-                order: 70,
-                acceptableValues: new AcceptableValueRange<float>(0f, 200f)
-            );
-
-            FreyaTier2HealthRegenPercent = BindWithMigration(
-                config,
-                "06 - Freya Ward",
-                "FreyaTier2HealthRegenPercent",
-                150f,
-                "Accelerated healing surge health regeneration percentage for permitted players inside the perimeter (%).",
-                orphanedEntries,
-                ref migratedAny,
-                order: 60,
-                acceptableValues: new AcceptableValueRange<float>(0f, 300f)
-            );
-
-            FreyaTier3TamingSpeedBonusPercent = BindWithMigration(
-                config,
-                "06 - Freya Ward",
-                "FreyaTier3TamingSpeedBonusPercent",
-                80f,
-                "Taming progress speed acceleration percentage for wild beasts inside the ward (%).",
-                orphanedEntries,
-                ref migratedAny,
-                order: 50,
-                acceptableValues: new AcceptableValueRange<float>(0f, 300f)
-            );
-
-            FreyaTier4ComfortBonus = BindWithMigration(
-                config,
-                "06 - Freya Ward",
-                "FreyaTier4ComfortBonus",
-                3,
-                "Flat bonus comfort level added to the settlement while within the ward sphere (pts).",
-                orphanedEntries,
-                ref migratedAny,
-                order: 40,
-                acceptableValues: new AcceptableValueRange<int>(0, 10)
-            );
-
-            FreyaTier5ToolStaminaEfficiencyPercent = BindWithMigration(
-                config,
-                "06 - Freya Ward",
-                "FreyaTier5ToolStaminaEfficiencyPercent",
-                60f,
-                "Tool stamina efficiency percentage (hammer, hoe, cultivator, axes, pickaxes) within the perimeter (%).",
-                orphanedEntries,
-                ref migratedAny,
-                order: 30,
-                acceptableValues: new AcceptableValueRange<float>(0f, 200f)
-            );
-
-            ConfigHelper.SaveIfMigrated(config, migratedAny);
-
-            // Hook change events to refresh active wards and player stats
-            WardRadius.SettingChanged += OnWardSettingChanged;
-            DynamicRadius.SettingChanged += OnWardSettingChanged;
-
-            OdinTier1StaminaRegenPercent.SettingChanged += OnWardSettingChanged;
-            OdinTier1EitrRegenPercent.SettingChanged += OnWardSettingChanged;
-            ThorLevel0MaxCarryWeight.SettingChanged += OnWardSettingChanged;
-            ThorTier2MoveSpeedBonusPercent.SettingChanged += OnWardSettingChanged;
-            ThorTier5CraftingRefundPercent.SettingChanged += OnWardSettingChanged;
-            FreyTier5ForagingYieldBonusPercent.SettingChanged += OnWardSettingChanged;
-            TyrLevel0StaggerResistancePercent.SettingChanged += OnWardSettingChanged;
-            TyrLevel0BlockPowerPercent.SettingChanged += OnWardSettingChanged;
-            TyrTier1DamageBonusPercent.SettingChanged += OnWardSettingChanged;
-            TyrTier3AttackStaminaEfficiencyPercent.SettingChanged += OnWardSettingChanged;
-            TyrTier4HealthOnKill.SettingChanged += OnWardSettingChanged;
-            TyrTier4StaminaOnKill.SettingChanged += OnWardSettingChanged;
-            FreyaLevel0HealthRegenPercent.SettingChanged += OnWardSettingChanged;
-            FreyaTier2HealthRegenPercent.SettingChanged += OnWardSettingChanged;
-            FreyaTier5ToolStaminaEfficiencyPercent.SettingChanged += OnWardSettingChanged;
+            // [06 - Tyr Ward]
+            TyrArmorEfficiencyT0 = Bind(config, "06 - Tyr Ward", "ArmorEfficiencyT0", 15f, "Armor efficiency bonus at Tier 0 (%).", 100, new AcceptableValueRange<float>(0f, 200f));
+            TyrArmorEfficiencyT1 = Bind(config, "06 - Tyr Ward", "ArmorEfficiencyT1", 30f, "Armor efficiency bonus at Tier 1 (%).", 95, new AcceptableValueRange<float>(0f, 200f));
+            TyrArmorEfficiencyT2 = Bind(config, "06 - Tyr Ward", "ArmorEfficiencyT2", 45f, "Armor efficiency bonus at Tier 2 (%).", 90, new AcceptableValueRange<float>(0f, 200f));
+            TyrArmorEfficiencyT3 = Bind(config, "06 - Tyr Ward", "ArmorEfficiencyT3", 60f, "Armor efficiency bonus at Tier 3 (%).", 85, new AcceptableValueRange<float>(0f, 200f));
+            TyrArmorEfficiencyT4 = Bind(config, "06 - Tyr Ward", "ArmorEfficiencyT4", 75f, "Armor efficiency bonus at Tier 4 (%).", 80, new AcceptableValueRange<float>(0f, 200f));
+            TyrArmorEfficiencyT5 = Bind(config, "06 - Tyr Ward", "ArmorEfficiencyT5", 90f, "Armor efficiency bonus at Tier 5 (%).", 75, new AcceptableValueRange<float>(0f, 200f));
+            TyrTier2AttackStaminaEfficiencyPercent = Bind(config, "06 - Tyr Ward", "Tier2AttackStaminaEfficiencyPercent", 50f, "Attack stamina efficiency bonus inside a Tier 2+ Tyr ward (%).", 60, new AcceptableValueRange<float>(0f, 200f));
+            TyrTier4EnemySlowPercent = Bind(config, "06 - Tyr Ward", "Tier4EnemySlowPercent", 40f, "Hostile creature movement speed slow inside a Tier 4+ Tyr ward (%).", 50, new AcceptableValueRange<float>(0f, 90f));
         }
 
-        private static void OnWardSettingChanged(object? sender, EventArgs e)
+        private static ConfigEntry<T> Bind<T>(ConfigFile config, string section, string key, T defaultValue, string description, int order, AcceptableValueBase? acceptableValues = null)
         {
-            WardConduitManager.RefreshAllWards();
-            if (Player.m_localPlayer != null)
-            {
-                WardStatSyncService.UpdatePlayerStats(Player.m_localPlayer);
-            }
+            return ConfigHelper.Bind(config, section, key, defaultValue, description, order: order, acceptableValues: acceptableValues, isAdminOnly: true);
         }
 
-        private static ConfigEntry<T> BindWithMigration<T>(
-            ConfigFile config,
-            string section,
-            string key,
-            T defaultValue,
-            string description,
-            Dictionary<ConfigDefinition, string>? orphanedEntries,
-            ref bool migratedAny,
-            int order = 0,
-            AcceptableValueBase? acceptableValues = null,
-            string? legacySection = null,
-            string? legacyKey = null)
+        public static float GetTierFavorCost(int tier) => tier switch
         {
-            var entry = ConfigHelper.Bind(
-                config,
-                section,
-                key,
-                defaultValue,
-                description,
-                order: order,
-                acceptableValues: acceptableValues,
-                isAdminOnly: true);
+            1 => Tier1FavorCost?.Value ?? 100f,
+            2 => Tier2FavorCost?.Value ?? 200f,
+            3 => Tier3FavorCost?.Value ?? 400f,
+            4 => Tier4FavorCost?.Value ?? 800f,
+            5 => Tier5FavorCost?.Value ?? 1600f,
+            _ => 0f
+        };
 
-            if (!string.IsNullOrEmpty(legacySection))
-            {
-                string oldKey = legacyKey ?? key;
-                var oldDefinition = new ConfigDefinition(legacySection, oldKey);
-                if (config.TryGetEntry<T>(oldDefinition, out var existingOldEntry))
-                {
-                    entry.Value = existingOldEntry.Value;
-                    config.Remove(oldDefinition);
-                    migratedAny = true;
-                }
-                else if (orphanedEntries != null && orphanedEntries.TryGetValue(oldDefinition, out string rawValue))
-                {
-                    try
-                    {
-                        entry.Value = TomlTypeConverter.ConvertToValue<T>(rawValue);
-                        orphanedEntries.Remove(oldDefinition);
-                        migratedAny = true;
-                    }
-                    catch
-                    {
-                        // Ignore malformed legacy values and keep default
-                    }
-                }
-            }
+        public static float GetOdinXpEfficiency(int tier) => tier switch
+        {
+            <= 0 => OdinXpEfficiencyT0?.Value ?? 10f,
+            1 => OdinXpEfficiencyT1?.Value ?? 25f,
+            2 => OdinXpEfficiencyT2?.Value ?? 35f,
+            3 => OdinXpEfficiencyT3?.Value ?? 50f,
+            4 => OdinXpEfficiencyT4?.Value ?? 65f,
+            _ => OdinXpEfficiencyT5?.Value ?? 80f
+        };
 
-            return entry;
-        }
+        public static float GetThorCraftSpeed(int tier) => tier switch
+        {
+            <= 0 => ThorCraftSpeedT0?.Value ?? 15f,
+            1 => ThorCraftSpeedT1?.Value ?? 30f,
+            2 => ThorCraftSpeedT2?.Value ?? 45f,
+            3 => ThorCraftSpeedT3?.Value ?? 60f,
+            4 => ThorCraftSpeedT4?.Value ?? 75f,
+            _ => ThorCraftSpeedT5?.Value ?? 90f
+        };
+
+        public static float GetThorCarryWeight(int tier) => tier switch
+        {
+            <= 0 => ThorCarryWeightT0?.Value ?? 30f,
+            1 => ThorCarryWeightT1?.Value ?? 60f,
+            2 => ThorCarryWeightT2?.Value ?? 90f,
+            3 => ThorCarryWeightT3?.Value ?? 120f,
+            4 => ThorCarryWeightT4?.Value ?? 150f,
+            _ => ThorCarryWeightT5?.Value ?? 180f
+        };
+
+        public static float GetFreyaFoodDurationEfficiency(int tier) => tier switch
+        {
+            <= 0 => FreyaFoodDurationT0?.Value ?? 15f,
+            1 => FreyaFoodDurationT1?.Value ?? 30f,
+            2 => FreyaFoodDurationT2?.Value ?? 45f,
+            3 => FreyaFoodDurationT3?.Value ?? 60f,
+            4 => FreyaFoodDurationT4?.Value ?? 75f,
+            _ => FreyaFoodDurationT5?.Value ?? 90f
+        };
+
+        public static float GetHeimdallMoveSpeed(int tier) => tier switch
+        {
+            <= 0 => HeimdallMoveSpeedT0?.Value ?? 10f,
+            1 => HeimdallMoveSpeedT1?.Value ?? 20f,
+            2 => HeimdallMoveSpeedT2?.Value ?? 30f,
+            3 => HeimdallMoveSpeedT3?.Value ?? 40f,
+            4 => HeimdallMoveSpeedT4?.Value ?? 50f,
+            _ => HeimdallMoveSpeedT5?.Value ?? 60f
+        };
+
+        public static float GetTyrArmorEfficiency(int tier) => tier switch
+        {
+            <= 0 => TyrArmorEfficiencyT0?.Value ?? 15f,
+            1 => TyrArmorEfficiencyT1?.Value ?? 30f,
+            2 => TyrArmorEfficiencyT2?.Value ?? 45f,
+            3 => TyrArmorEfficiencyT3?.Value ?? 60f,
+            4 => TyrArmorEfficiencyT4?.Value ?? 75f,
+            _ => TyrArmorEfficiencyT5?.Value ?? 90f
+        };
 
         public static float GetWardRadius(int runeCount = 0)
         {
@@ -612,56 +243,44 @@ namespace VikingWards.Configuration
             return WardRadius?.Value ?? 45f;
         }
 
-        public static float GetRadiusForRuneCount(int count)
+        public static float GetRadiusForRuneCount(int count) => count switch
         {
-            return count switch
-            {
-                <= 0 => 32f,
-                1 => 38f,
-                2 => 44f,
-                3 => 50f,
-                4 => 58f,
-                _ => 68f
-            };
-        }
+            <= 0 => 32f,
+            1 => 38f,
+            2 => 44f,
+            3 => 50f,
+            4 => 58f,
+            _ => 68f
+        };
 
-        public static string GetDeityBaselineTitle(DeityType deity)
+        public static string GetDeityBaselineTitle(DeityType deity) => deity switch
         {
-            return deity switch
-            {
-                DeityType.Odin => "Aegis of the Allfather",
-                DeityType.Thor => "Thor's Vigor",
-                DeityType.Frey => "Vanir's Hearth",
-                DeityType.Tyr => "Martial Stance",
-                DeityType.Freya => "Sylvan Grace",
-                _ => "Unconsecrated"
-            };
-        }
+            DeityType.Odin => "Allfather's Foresight",
+            DeityType.Thor => "Forge of Bilskirnir",
+            DeityType.Freya => "Sylvan Hearth",
+            DeityType.Heimdall => "Bifrost Watch",
+            DeityType.Tyr => "Garrison Stance",
+            _ => "Unconsecrated"
+        };
 
-        public static string GetDeityBaselineDescription(DeityType deity)
+        public static string GetDeityBaselineDescription(DeityType deity) => deity switch
         {
-            return deity switch
-            {
-                DeityType.Odin => "Domestic sanctuary and PvP immunity against unauthorized players within the ward perimeter",
-                DeityType.Thor => $"+{ThorLevel0MaxCarryWeight.Value:F0} kg Max Carry Weight capacity",
-                DeityType.Frey => $"Food consumption drains {FreyLevel0FoodDrainReductionPercent.Value:F0}% slower while inside the ward",
-                DeityType.Tyr => $"+{TyrLevel0StaggerResistancePercent.Value:F0}% Stagger Resistance and +{TyrLevel0BlockPowerPercent.Value:F0}% Block Power",
-                DeityType.Freya => $"+{FreyaLevel0HealthRegenPercent.Value:F0}% Health Regeneration rate",
-                _ => "No baseline blessing active."
-            };
-        }
+            DeityType.Odin => $"+{GetOdinXpEfficiency(0):F0}% XP Efficiency & Chest Visibility",
+            DeityType.Thor => $"+{GetThorCraftSpeed(0):F0}% Crafting Speed, +{GetThorCarryWeight(0):F0} kg Carry Weight & Auto-Repair Gear",
+            DeityType.Freya => $"+{GetFreyaFoodDurationEfficiency(0):F0}% Food Duration Efficiency & +{FreyaBaselineHealthRegenPercent.Value:F0}% Health Regen",
+            DeityType.Heimdall => $"+{GetHeimdallMoveSpeed(0):F0}% Movement Speed, Quick Stack & Restock",
+            DeityType.Tyr => $"+{GetTyrArmorEfficiency(0):F0}% Armor Efficiency & Auto-Repair Gear",
+            _ => "No baseline blessing active."
+        };
 
-        public static Color GetDeityColor(DeityType deity)
+        public static Color GetDeityColor(DeityType deity) => deity switch
         {
-            return deity switch
-            {
-                DeityType.Odin => new Color(0.35f, 0.65f, 1.00f, 1f),    // Sapphire Blue (Wisdom)
-                DeityType.Thor => new Color(1.00f, 0.82f, 0.15f, 1f),    // Lightning Gold (Storms & Thunder)
-                DeityType.Frey => new Color(0.30f, 0.88f, 0.45f, 1f),    // Harvest Emerald (Fertility & Bounty)
-                DeityType.Tyr => new Color(0.95f, 0.25f, 0.25f, 1f),     // Martial Crimson (Valor & War)
-                DeityType.Freya => new Color(0.95f, 0.35f, 0.70f, 1f),   // Sylvan Rose (Life & Love)
-                _ => Color.white
-            };
-        }
+            DeityType.Odin => new Color(0.35f, 0.65f, 1.00f, 1f),
+            DeityType.Thor => new Color(1.00f, 0.82f, 0.15f, 1f),
+            DeityType.Freya => new Color(0.35f, 0.90f, 0.55f, 1f),
+            DeityType.Heimdall => new Color(0.75f, 0.88f, 1.00f, 1f),
+            DeityType.Tyr => new Color(0.95f, 0.25f, 0.25f, 1f),
+            _ => Color.white
+        };
     }
 }

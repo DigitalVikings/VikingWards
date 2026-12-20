@@ -4,6 +4,7 @@ using HarmonyLib;
 using UnityEngine;
 using VikingWards.Configuration;
 using VikingWards.Effects;
+using VikingWards.Integration;
 
 namespace VikingWards.Conduits
 {
@@ -11,6 +12,9 @@ namespace VikingWards.Conduits
     {
         public const string ZDO_GodKey = "VL_Ward_God";
         public const string ZDO_UnlocksKey = "VL_Ward_Unlocks";
+
+        private static string ProgressKey(string riteId) => $"VL_Ward_Prog_{riteId}";
+        private static string SpentFavorKey(DeityType deity) => $"VL_Ward_Spent_{deity}";
 
         private static readonly AccessTools.FieldRef<PrivateArea, ZNetView> s_nviewRef =
             AccessTools.FieldRefAccess<PrivateArea, ZNetView>("m_nview");
@@ -67,6 +71,10 @@ namespace VikingWards.Conduits
             var nv = GetNetView(ward);
             if (nv == null || !nv.IsValid()) return DeityType.None;
             string godStr = nv.GetZDO().GetString(ZDO_GodKey, "");
+            if (string.Equals(godStr, "Frey", StringComparison.OrdinalIgnoreCase))
+            {
+                return DeityType.Freya;
+            }
             if (Enum.TryParse<DeityType>(godStr, true, out var deity))
             {
                 return deity;
@@ -111,62 +119,141 @@ namespace VikingWards.Conduits
             return GetUnlockedRites(ward).Contains(riteId);
         }
 
-        public static bool UnlockRite(PrivateArea ward, Player player, WardRiteDefinition rite)
+        public static float GetRiteProgress(PrivateArea ward, WardRiteDefinition rite)
+        {
+            if (IsRiteUnlocked(ward, rite.Id)) return rite.FavorCost;
+            var nv = GetNetView(ward);
+            if (nv == null || !nv.IsValid()) return 0f;
+            return Mathf.Max(0f, nv.GetZDO().GetFloat(ProgressKey(rite.Id), 0f));
+        }
+
+        public static bool IsBossRequirementMet(Player? player, WardRiteDefinition rite)
+        {
+            if (!(ModConfig.RequireBossMilestones?.Value ?? true)) return true;
+            if (string.IsNullOrEmpty(rite.RequiredBossKey)) return true;
+            return VikingHomageBridge.HasDefeatedBoss(player, rite.RequiredBossKey);
+        }
+
+        public static bool IsPreviousTierUnlocked(PrivateArea ward, WardRiteDefinition rite)
+        {
+            if (rite.Tier <= 1) return true;
+            var rites = WardRiteRegistry.GetForDeity(rite.Deity);
+            for (int i = 0; i < rites.Count; i++)
+            {
+                if (rites[i].Tier == rite.Tier - 1)
+                {
+                    return IsRiteUnlocked(ward, rites[i].Id);
+                }
+            }
+            return true;
+        }
+
+        public static float ChannelFavor(PrivateArea ward, Player player, WardRiteDefinition rite, float requestedAmount)
         {
             var nv = GetNetView(ward);
-            if (nv == null || !nv.IsValid() || player == null) return false;
+            if (nv == null || !nv.IsValid() || player == null || requestedAmount <= 0f) return 0f;
             if (!nv.IsOwner())
             {
                 nv.ClaimOwnership();
             }
 
-            var unlocks = GetUnlockedRites(ward);
-            if (unlocks.Contains(rite.Id)) return false;
+            if (IsRiteUnlocked(ward, rite.Id)) return 0f;
 
-            // Check if player has inventory items (matching on ItemData.m_shared.m_name)
-            var inv = player.GetInventory();
-            if (inv == null) return false;
-
-            var itemDB = ObjectDB.instance;
-            if (itemDB == null) return false;
-
-            foreach (var cost in rite.Costs)
+            if (!IsPreviousTierUnlocked(ward, rite))
             {
-                var prefab = itemDB.GetItemPrefab(cost.ItemPrefab);
-                if (prefab == null || !prefab.TryGetComponent<ItemDrop>(out var drop)) return false;
-                string sharedName = drop.m_itemData.m_shared.m_name;
+                player.Message(MessageHud.MessageType.Center, $"Consecrate Tier {rite.Tier - 1} first.");
+                return 0f;
+            }
 
-                int count = inv.CountItems(sharedName);
-                if (count < cost.Amount)
+            if (!IsBossRequirementMet(player, rite))
+            {
+                string bossName = VikingHomageBridge.GetBossDisplayName(rite.RequiredBossKey);
+                player.Message(MessageHud.MessageType.Center, $"Defeat {bossName} to unlock Tier {rite.Tier}.");
+                return 0f;
+            }
+
+            float cost = rite.FavorCost;
+            float progress = GetRiteProgress(ward, rite);
+            float remaining = Mathf.Max(0f, cost - progress);
+            if (remaining <= 0.01f) return 0f;
+
+            float available = VikingHomageBridge.GetFavor(player, rite.Deity);
+            float amount = Mathf.Min(requestedAmount, Mathf.Min(available, remaining));
+            if (amount <= 0.01f)
+            {
+                player.Message(MessageHud.MessageType.Center, $"Insufficient {rite.Deity} Favor.");
+                return 0f;
+            }
+
+            if (!VikingHomageBridge.TrySpendFavor(player, rite.Deity, amount))
+            {
+                return 0f;
+            }
+
+            ZDO zdo = nv.GetZDO();
+            float newProgress = progress + amount;
+            zdo.Set(ProgressKey(rite.Id), newProgress);
+
+            float prevSpent = zdo.GetFloat(SpentFavorKey(rite.Deity), 0f);
+            zdo.Set(SpentFavorKey(rite.Deity), prevSpent + amount);
+
+            if (newProgress >= cost - 0.01f)
+            {
+                var unlocks = GetUnlockedRites(ward);
+                unlocks.Add(rite.Id);
+                zdo.Set(ZDO_UnlocksKey, string.Join(",", unlocks));
+                zdo.Set(ProgressKey(rite.Id), cost);
+
+                ApplyVisualAndRadius(ward);
+                WardStatSyncService.UpdatePlayerStats(player);
+
+                ward.m_addPermittedEffect?.Create(ward.transform.position, Quaternion.identity);
+                player.Message(MessageHud.MessageType.Center, $"Consecrated: {rite.Name} ({rite.RuneGlyph})");
+            }
+            else
+            {
+                player.Message(MessageHud.MessageType.TopLeft, $"Channeled {amount:F0} {rite.Deity} Favor ({newProgress:F0}/{cost:F0}).");
+            }
+
+            return amount;
+        }
+
+        public static void RefundWardFavor(PrivateArea ward, Player player)
+        {
+            if (ward == null || player == null) return;
+            var nv = GetNetView(ward);
+            if (nv == null || !nv.IsValid()) return;
+            ZDO zdo = nv.GetZDO();
+            if (zdo == null) return;
+
+            float refundFraction = Mathf.Clamp01((ModConfig.DeconstructionFavorRefundPercent?.Value ?? 100f) / 100f);
+            float graceSec = Mathf.Clamp(ModConfig.RefundOverflowGraceSeconds?.Value ?? 180f, 30f, 600f);
+
+            DeityType[] allDeities = { DeityType.Odin, DeityType.Thor, DeityType.Freya, DeityType.Heimdall, DeityType.Tyr };
+            bool anyRefunded = false;
+
+            for (int i = 0; i < allDeities.Length; i++)
+            {
+                DeityType d = allDeities[i];
+                string key = SpentFavorKey(d);
+                float spent = zdo.GetFloat(key, 0f);
+                if (spent <= 0.01f) continue;
+
+                zdo.Set(key, 0f);
+                float refund = spent * refundFraction;
+                if (refund > 0.01f)
                 {
-                    player.Message(MessageHud.MessageType.Center, $"Missing required offering: {cost.Amount}x {Localization.instance.Localize(sharedName)}");
-                    return false;
+                    VikingHomageBridge.GrantRefundFavor(player, d, refund, graceSec);
+                    int mins = Mathf.RoundToInt(graceSec / 60f);
+                    player.Message(MessageHud.MessageType.TopLeft, $"Recovered {refund:F0} {d} Favor ({mins}m overflow grace).");
+                    anyRefunded = true;
                 }
             }
 
-            // Consume items from player inventory
-            foreach (var cost in rite.Costs)
+            if (anyRefunded)
             {
-                var prefab = itemDB.GetItemPrefab(cost.ItemPrefab);
-                if (prefab != null && prefab.TryGetComponent<ItemDrop>(out var drop))
-                {
-                    inv.RemoveItem(drop.m_itemData.m_shared.m_name, cost.Amount);
-                }
+                zdo.Set(ZDO_UnlocksKey, "");
             }
-
-            unlocks.Add(rite.Id);
-            string serialized = string.Join(",", unlocks);
-            nv.GetZDO().Set(ZDO_UnlocksKey, serialized);
-
-            // Rebuild Piece.m_resources so native Piece.DropResources drops 100% of sacrifices
-            SyncPieceResources(ward);
-            ApplyVisualAndRadius(ward);
-            WardStatSyncService.UpdatePlayerStats(player);
-
-            // Audio & VFX feedback
-            ward.m_addPermittedEffect?.Create(ward.transform.position, Quaternion.identity);
-            player.Message(MessageHud.MessageType.Center, $"Consecrated: {rite.Name} ({rite.RuneGlyph})");
-            return true;
         }
 
         public static int GetUnlockedCountForDeity(PrivateArea ward, DeityType deity)
@@ -180,9 +267,43 @@ namespace VikingWards.Conduits
             return count;
         }
 
-        public static int GetTotalUnlockedRunes(PrivateArea ward)
+        public static int GetHighestActiveTier(Player? player, DeityType deity)
         {
-            return GetUnlockedRites(ward).Count;
+            if (player == null || deity == DeityType.None) return -1;
+            Vector3 pos = player.transform.position;
+            long playerId = player.GetPlayerID();
+            int best = -1;
+
+            foreach (var area in GetAllAreas())
+            {
+                if (area == null || !IsAreaEnabled(area)) continue;
+                if (GetActiveGod(area) != deity) continue;
+                if (Vector3.Distance(pos, area.transform.position) > CalculateRadius(area)) continue;
+                if (!IsPlayerPermitted(area, playerId)) continue;
+
+                int tier = GetUnlockedCountForDeity(area, deity);
+                if (tier > best) best = tier;
+            }
+
+            return best;
+        }
+
+        public static int GetHighestActiveTierAtPosition(Vector3 pos, DeityType deity)
+        {
+            if (deity == DeityType.None) return -1;
+            int best = -1;
+
+            foreach (var area in GetAllAreas())
+            {
+                if (area == null || !IsAreaEnabled(area)) continue;
+                if (GetActiveGod(area) != deity) continue;
+                if (Vector3.Distance(pos, area.transform.position) > CalculateRadius(area)) continue;
+
+                int tier = GetUnlockedCountForDeity(area, deity);
+                if (tier > best) best = tier;
+            }
+
+            return best;
         }
 
         public static float CalculateRadius(PrivateArea ward)
@@ -190,72 +311,7 @@ namespace VikingWards.Conduits
             if (ward == null) return ModConfig.GetWardRadius(0);
             var activeGod = GetActiveGod(ward);
             if (activeGod == DeityType.None) return ModConfig.BaseRadius;
-
-            int count = GetUnlockedCountForDeity(ward, activeGod);
-            return ModConfig.GetWardRadius(count);
-        }
-
-        public static void RefreshAllWards()
-        {
-            foreach (var area in GetAllAreas())
-            {
-                if (area != null)
-                {
-                    ApplyVisualAndRadius(area);
-                }
-            }
-        }
-
-        public static void SyncPieceResources(PrivateArea ward)
-        {
-            if (ward == null) return;
-            var piece = GetPiece(ward);
-            if (piece == null) return;
-
-            var baseReqs = new List<Piece.Requirement>();
-            if (piece.m_resources != null)
-            {
-                foreach (var req in piece.m_resources)
-                {
-                    if (req?.m_resItem != null)
-                    {
-                        baseReqs.Add(req);
-                    }
-                }
-            }
-
-            var unlocks = GetUnlockedRites(ward);
-            var itemDB = ObjectDB.instance;
-            if (itemDB == null) return;
-
-            var aggregatedOfferings = new Dictionary<string, int>();
-            foreach (var riteId in unlocks)
-            {
-                var rite = WardRiteRegistry.GetById(riteId);
-                if (rite == null) continue;
-                foreach (var cost in rite.Costs)
-                {
-                    if (!aggregatedOfferings.TryGetValue(cost.ItemPrefab, out int val)) val = 0;
-                    aggregatedOfferings[cost.ItemPrefab] = val + cost.Amount;
-                }
-            }
-
-            var newReqList = new List<Piece.Requirement>(baseReqs);
-            foreach (var kvp in aggregatedOfferings)
-            {
-                var prefab = itemDB.GetItemPrefab(kvp.Key);
-                if (prefab != null && prefab.TryGetComponent<ItemDrop>(out var drop))
-                {
-                    newReqList.Add(new Piece.Requirement
-                    {
-                        m_resItem = drop,
-                        m_amount = kvp.Value,
-                        m_recover = true
-                    });
-                }
-            }
-
-            piece.m_resources = newReqList.ToArray();
+            return ModConfig.GetWardRadius(GetUnlockedCountForDeity(ward, activeGod));
         }
 
         public static void ApplyVisualAndRadius(PrivateArea ward)
@@ -272,7 +328,6 @@ namespace VikingWards.Conduits
             var activeGod = GetActiveGod(ward);
             Color godColor = (activeGod != DeityType.None) ? ModConfig.GetDeityColor(activeGod) : new Color(0f, 0.65f, 1f);
 
-            // 1. Tint the illuminated ridges / fissures on the ward statue (Guardstone_OdenGlow_mat)
             if (ward.m_model != null)
             {
                 var mats = ward.m_model.materials;
@@ -280,19 +335,16 @@ namespace VikingWards.Conduits
                 {
                     var m = mats[i];
                     if (m == null) continue;
-                    // The glowing cracks material has "Glow" in its name
                     if (m.name.IndexOf("Glow", StringComparison.OrdinalIgnoreCase) >= 0)
                     {
                         if (activeGod != DeityType.None)
                         {
                             m.EnableKeyword("_EMISSION");
-                            // 2.0x gives rich, vibrant colored emission in HDR bloom
                             m.SetColor("_EmissionColor", godColor * 2.0f);
                             m.SetColor("_Color", godColor);
                         }
                         else
                         {
-                            // Reset to vanilla default amber glow
                             m.EnableKeyword("_EMISSION");
                             m.SetColor("_EmissionColor", new Color(1.934f, 1.017f, 0.185f, 1f));
                             m.SetColor("_Color", Color.white);
@@ -302,7 +354,6 @@ namespace VikingWards.Conduits
                 ward.m_model.materials = mats;
             }
 
-            // 2. Ensure point light is a gentle ambient torchlight (no blinding light ball)
             var lights = ward.GetComponentsInChildren<Light>(true);
             foreach (var l in lights)
             {
@@ -314,7 +365,6 @@ namespace VikingWards.Conduits
                 }
             }
 
-            // 3. Completely disable the large aura VFX (glow, pulse, flare) to eliminate the aura cloud
             var particleSystems = ward.GetComponentsInChildren<ParticleSystem>(true);
             foreach (var ps in particleSystems)
             {
@@ -329,13 +379,11 @@ namespace VikingWards.Conduits
                 }
                 else
                 {
-                    // Restore native start color on tiny floating sparks
                     var main = ps.main;
                     main.startColor = new Color(1.0f, 0.5f, 0.1f, 1.0f);
                 }
             }
 
-            // 4. Tint circular ward boundary projector
             if (ward.m_areaMarker != null)
             {
                 var rend = ward.m_areaMarker.GetComponent<LineRenderer>();
@@ -360,59 +408,77 @@ namespace VikingWards.Conduits
                 if (!IsAreaEnabled(area)) continue;
 
                 float otherRadius = CalculateRadius(area);
-                float dist = Vector3.Distance(pos, area.transform.position);
-                // Wards cannot overlap: if radius is 45m, clearance must be 45m + 45m = 90m
-                if (dist < (candidateRadius + otherRadius))
+                if (Vector3.Distance(pos, area.transform.position) < (candidateRadius + otherRadius))
                 {
-                    return true; // Overlap detected!
+                    return true;
                 }
             }
 
             return false;
         }
 
-        public static bool IsPositionInsideActiveWard(Vector3 pos, DeityType deity, int minTier = 1)
+        public static bool TryGetQoLAllowance(Player player, Vector3 origin, string featureId, out float bestRange)
         {
+            bestRange = 0f;
+            if (player == null || string.IsNullOrEmpty(featureId))
+            {
+                return false;
+            }
+
+            long playerId = player.GetPlayerID();
+            bool allowed = false;
+
             foreach (var area in GetAllAreas())
             {
                 if (area == null || !IsAreaEnabled(area)) continue;
-                if (GetActiveGod(area) != deity) continue;
 
-                float r = CalculateRadius(area);
-                if (Vector3.Distance(pos, area.transform.position) <= r)
+                DeityType activeGod = GetActiveGod(area);
+                if (activeGod == DeityType.None) continue;
+
+                float radius = CalculateRadius(area);
+                if (Vector3.Distance(origin, area.transform.position) > radius) continue;
+                if (!IsPlayerPermitted(area, playerId)) continue;
+
+                bool grantsFeature = false;
+                var baseline = WardRiteRegistry.GetBaselineQoLFeatures(activeGod);
+                for (int i = 0; i < baseline.Count; i++)
                 {
-                    if (GetUnlockedCountForDeity(area, deity) >= minTier)
+                    if (string.Equals(baseline[i], featureId, StringComparison.Ordinal))
                     {
-                        return true;
+                        grantsFeature = true;
+                        break;
                     }
                 }
-            }
-            return false;
-        }
 
-        public static bool IsPlayerInsideActiveWard(Player player, DeityType deity, int minTier = 1)
-        {
-            if (player == null) return false;
-            Vector3 pos = player.transform.position;
-
-            foreach (var area in GetAllAreas())
-            {
-                if (area == null || !IsAreaEnabled(area)) continue;
-                if (GetActiveGod(area) != deity) continue;
-
-                float r = CalculateRadius(area);
-                if (Vector3.Distance(pos, area.transform.position) <= r)
+                if (!grantsFeature)
                 {
-                    if (IsPlayerPermitted(area, player.GetPlayerID()))
+                    var unlocks = GetUnlockedRites(area);
+                    foreach (var rite in WardRiteRegistry.GetForDeity(activeGod))
                     {
-                        if (GetUnlockedCountForDeity(area, deity) >= minTier)
+                        if (!unlocks.Contains(rite.Id)) continue;
+                        for (int i = 0; i < rite.QoLFeatures.Count; i++)
                         {
-                            return true;
+                            if (string.Equals(rite.QoLFeatures[i], featureId, StringComparison.Ordinal))
+                            {
+                                grantsFeature = true;
+                                break;
+                            }
                         }
+                        if (grantsFeature) break;
+                    }
+                }
+
+                if (grantsFeature)
+                {
+                    allowed = true;
+                    if (radius > bestRange)
+                    {
+                        bestRange = radius;
                     }
                 }
             }
-            return false;
+
+            return allowed;
         }
     }
 }

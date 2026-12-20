@@ -4,6 +4,7 @@ using UnityEngine;
 using VikingWards.Configuration;
 using VikingWards.Conduits;
 using VikingWards.Effects;
+using VikingWards.Integration;
 using VikingWards.UI;
 
 namespace VikingWards.Patches
@@ -11,11 +12,21 @@ namespace VikingWards.Patches
     [HarmonyPatch(typeof(PrivateArea))]
     public static class PrivateAreaPatch
     {
+        public static bool TryOpenHoveredWard(Player player)
+        {
+            if (player == null) return false;
+            GameObject? hover = player.GetHoverObject();
+            PrivateArea? ward = hover != null ? hover.GetComponentInParent<PrivateArea>() : null;
+            if (ward == null) return false;
+
+            WardSlateDialog.Open(ward, player);
+            return true;
+        }
+
         [HarmonyPatch("Awake")]
         [HarmonyPostfix]
         public static void Awake_Postfix(PrivateArea __instance)
         {
-            WardConduitManager.SyncPieceResources(__instance);
             WardConduitManager.ApplyVisualAndRadius(__instance);
         }
 
@@ -40,47 +51,26 @@ namespace VikingWards.Patches
             {
                 string godColorHex = ColorUtility.ToHtmlStringRGB(ModConfig.GetDeityColor(god));
                 string baselineDesc = ModConfig.GetDeityBaselineDescription(god);
-                sb.AppendLine($"<color=#{godColorHex}>Patron Deity: {god} (Runes: {count}/5 | Radius: {radius:F0}m)</color>");
-                sb.AppendLine($"<color=#{godColorHex}>Baseline Blessing: {baselineDesc}</color>");
+                sb.AppendLine($"<color=#{godColorHex}>Patron Deity: {god} (Tier {count}/5 | Radius: {radius:F0}m)</color>");
+                sb.AppendLine($"<color=#{godColorHex}>{baselineDesc}</color>");
             }
-            sb.Append(Localization.instance.Localize("[<color=yellow><b>Left Shift + $KEY_Use</b></color>] Commune with the Gods"));
+
+            string keyLabel = VikingHomageBridge.GetHotkeyLabel();
+            sb.Append($"[<color=yellow><b>{keyLabel}</b></color>] Commune with the Gods");
             __result = sb.ToString();
-        }
-
-        [HarmonyPatch(nameof(PrivateArea.Interact))]
-        [HarmonyPrefix]
-        public static bool Interact_Prefix(PrivateArea __instance, Humanoid human, bool hold, bool alt, ref bool __result)
-        {
-            if (hold) return true;
-
-            // Check if player is holding LeftShift + E to commune
-            if (Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift))
-            {
-                if (human is Player player)
-                {
-                    WardSlateDialog.Open(__instance, player);
-                    __result = true;
-                    return false;
-                }
-            }
-
-            return true;
         }
 
         [HarmonyPatch("SetEnabled")]
         [HarmonyPrefix]
         public static bool SetEnabled_Prefix(PrivateArea __instance, bool enabled)
         {
-            if (enabled)
+            if (enabled && WardConduitManager.CheckOverlapWithOtherActiveWards(__instance))
             {
-                if (WardConduitManager.CheckOverlapWithOtherActiveWards(__instance))
+                if (Player.m_localPlayer != null)
                 {
-                    if (Player.m_localPlayer != null)
-                    {
-                        Player.m_localPlayer.Message(MessageHud.MessageType.Center, "Cannot activate ward: Divine boundary overlaps another active ward!");
-                    }
-                    return false; // Prevent activation
+                    Player.m_localPlayer.Message(MessageHud.MessageType.Center, "Cannot activate ward: Divine boundary overlaps another active ward!");
                 }
+                return false;
             }
             return true;
         }
@@ -90,7 +80,6 @@ namespace VikingWards.Patches
         public static void UpdateStatus_Postfix(PrivateArea __instance)
         {
             WardConduitManager.ApplyVisualAndRadius(__instance);
-
             if (Player.m_localPlayer != null)
             {
                 WardStatSyncService.UpdatePlayerStats(Player.m_localPlayer);
@@ -104,6 +93,21 @@ namespace VikingWards.Patches
             if (Player.m_localPlayer != null)
             {
                 WardStatSyncService.UpdatePlayerStats(Player.m_localPlayer);
+            }
+        }
+    }
+
+    [HarmonyPatch(typeof(Piece), nameof(Piece.DropResources))]
+    public static class PieceDropResourcesRefundPatch
+    {
+        [HarmonyPrefix]
+        public static void Prefix(Piece __instance)
+        {
+            if (__instance == null || Player.m_localPlayer == null) return;
+            PrivateArea? ward = __instance.GetComponent<PrivateArea>();
+            if (ward != null)
+            {
+                WardConduitManager.RefundWardFavor(ward, Player.m_localPlayer);
             }
         }
     }

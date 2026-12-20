@@ -6,6 +6,7 @@
     "dependencies":  [
                          "denikson-BepInExPack_Valheim-5.4.2202",
                          "ValheimModding-Jotunn-2.20.1",
-                         "DigitalVikings-VikingLib-0.5.0"
+                         "DigitalVikings-VikingLib-0.5.0",
+                         "DigitalVikings-VikingHomage-0.1.1"
                      ]
 }
