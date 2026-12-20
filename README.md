@@ -1,3 +1,5 @@
+> **Archived & Moved**: Development of **VikingWards** has moved to the [DigitalVikings-Valheim](https://github.com/DigitalVikings/DigitalVikings-Valheim/tree/main/mods/VikingWards) monorepo. This repository is archived for historical reference.
+
 # VikingWards
 
 **VikingWards** transforms Valheim's Wards into Divine Conduits aligned 1:1 with **VikingHomage**'s pantheon. Channel Deity Favor with **`Q`** to unlock scaling territory buffs, delegated **VikingQoL** features, and **XpandedPortal** charging.
